@@ -52,15 +52,84 @@ h2{font:bold 3.6cqw/1.1 Arial;letter-spacing:-.12cqw;text-transform:uppercase;ma
 #message b{font:bold 1.35cqw var(--mono);color:#79f6d7}
 #message .control{display:grid;grid-template-columns:18cqw 1fr;align-items:baseline;border-bottom:1px solid #ffffff21;padding:.5cqw 0}
 #message input{accent-color:var(--mint);width:21cqw;vertical-align:middle;margin:0 .8cqw}
-#act,#objective,#notice{position:absolute;z-index:3;left:50%;transform:translateX(-50%);font:bold 1.29cqw/1.37 Arial,sans-serif;white-space:nowrap;text-align:center;background:#010b15e8;box-shadow:0 .35cqw 1cqw #01080e44;padding:.68cqw 1.23cqw;border:1px solid #8bc5be47}
-#act{bottom:5%;color:#f6ffff;border-bottom:.18cqw solid var(--mint);pointer-events:auto}#act strong{color:var(--mint);font:900 1.22cqw var(--mono)}
-#objective{top:4%;color:#e1f3f1;pointer-events:none}
-#notice{top:17%;font-size:1.11cqw;color:#8df6d5;pointer-events:none}
-@media(pointer:coarse){nav button{min-width:4.5cqw;height:4.5cqw}#act{font-size:1.55cqw}}
-@media(orientation:portrait){main{width:min(100dvh,177.77778vw);transform:rotate(90deg);position:absolute}}
+
+/* Align the two live readouts with the health gauge on the game canvas. */
+#tracker{position:absolute;top:1.25cqw;left:22.15cqw;right:20.8cqw;height:4.85cqw;display:flex;gap:1cqw;pointer-events:none;z-index:3}
+#objective,#skill{display:flex;align-items:center;gap:1cqw;background:#020e1bed;color:#fff;padding:0 1.15cqw 0 1cqw;position:relative;--accent:#ffbf61;border-left:.28cqw solid var(--accent)}
+#objective{flex:1;min-width:0}
+#skill{--accent:var(--mint);width:19.6cqw;pointer-events:auto;cursor:pointer;letter-spacing:0;clip-path:polygon(0 0,calc(100% - .8cqw) 0,100% .8cqw,100% 100%,0 100%);box-shadow:inset 0 0 0 1px #5fe2d151}
+.hudIcon{width:2.9cqw;height:2.9cqw;flex:none;color:var(--accent)}
+.hudIcon svg,#skill svg{width:100%;height:100%;display:block}
+.hudCopy{display:flex;flex:1;gap:.24cqw;flex-flow:column;align-items:stretch;text-align:left;min-width:0;white-space:nowrap}
+.hudLabel{display:flex;gap:.5cqw;align-items:center;justify-content:space-between;font:800 1.08cqw/1.2 Arial,sans-serif;color:var(--accent);letter-spacing:.085cqw;white-space:pre}
+.hudCopy b{font:bold 1.53cqw/1.14 Arial,sans-serif;white-space:pre}
+#steps{display:flex;gap:.29cqw;transform:skew(-23deg)}
+#steps i{display:block;width:1.35cqw;height:.42cqw;background:#48515b}
+#steps .on{background:var(--accent)}
+#skill kbd{display:inline-grid;place-items:center;width:1.58cqw;height:1.48cqw;color:#cdf7ee;border:1px solid #5e9c9d;font:bold 1.04cqw/.9 var(--mono)}
+#skill:hover,#skill:focus-visible{background:#113a43;box-shadow:inset 0 0 0 .18cqw var(--mint)}
+#skill.ready{background:var(--mint);--accent:#093537;color:#001921;animation:ready 1.7s ease-in-out infinite}
+#skill.ready kbd{color:inherit;border-color:currentColor}
+@keyframes ready{50%{background:#affff0}}
+#game[data-page=play] nav{top:1.25cqw;right:1.8cqw;gap:.63cqw;height:4.85cqw;align-items:center}
+#game[data-page=play] nav button{min-width:4.15cqw;height:4.15cqw}
+#game[data-page=play] nav svg{width:1.98cqw;height:1.98cqw}
+#act,#notice{position:absolute;z-index:3;left:50%;transform:translateX(-50%);font:bold 1.49cqw/1.24 Arial,sans-serif;letter-spacing:0;text-align:center;background:#010c18ef;box-shadow:0 .35cqw 1cqw #01080e44;padding:.85cqw 1.3cqw;border:1px solid #8bc5be66}
+#act{bottom:4.4%;color:#f6ffff;min-height:4.7cqw;max-width:54cqw;width:max-content;justify-content:center;gap:1cqw;clip-path:polygon(.8cqw 0,100% 0,100% calc(100% - .8cqw),calc(100% - .8cqw) 100%,0 100%,0 .8cqw)}
+#act:disabled{color:#e6f7f9;opacity:1;pointer-events:none}
+#act strong{color:var(--mint);border:1px solid #66d6c0;background:#102e34;display:inline-grid;place-items:center;min-width:2.55cqw;min-height:2.4cqw;padding:.32cqw .65cqw;font:900 1.3cqw/1.14 Arial,sans-serif;letter-spacing:.045cqw;white-space:nowrap}
+#act:not(:disabled){border-bottom:.25cqw solid var(--mint);background:#04131cf7}
+#act:not(:disabled) strong{color:#04121d;background:var(--mint)}
+#act:not(:disabled):is(:hover,:focus-visible){background:#103644}
+#notice{top:12.8%;font-size:1.2cqw;background:#03111ce3;color:#abffea;pointer-events:none;padding:.54cqw 1cqw}
+
+/* A run can have a single equipped upgrade. Only an explicit input opens this overlay. */
+#game[data-page=skills] #panel{background:linear-gradient(100deg,#010914fb 4%,#020e19e8 55%,#041521b0)}
+#game[data-page=skills] #sheet{width:68cqw}
+#game[data-page=skills] :is(#opts,#message){width:100%;max-width:none}
+#game[data-page=skills] h2{margin-bottom:.72cqw}
+#game[data-page=skills] #message{margin-bottom:1.75cqw}
+.sockets{display:flex;gap:2.5cqw;margin-top:1.15cqw}
+.sockets span{display:flex;align-items:center;gap:.63cqw;font:bold 1.29cqw Arial;color:#a9c3cb}
+.sockets .found{color:var(--mint)}
+.sockets svg{width:1.64cqw;height:1.64cqw}
+#game[data-page=skills] #opts{gap:.83cqw}
+#opts button.ability{display:flex;align-items:center;gap:1.5cqw;min-height:8.9cqw;white-space:normal;text-transform:none;letter-spacing:0;text-align:left;padding:1cqw 1.5cqw;background:linear-gradient(112deg,#113038eb,#03151ef7);color:#fff;border:1px solid #3e8c8b;border-left:.3cqw solid var(--mint);clip-path:polygon(0 0,calc(100% - 1cqw) 0,100% 1cqw,100% 100%,0 100%)}
+#opts button.ability:after{display:none}
+#opts button.ability:disabled:not(.picked){background:#0b1a25ed;border-color:#304654;color:#c5d9dd;cursor:default}
+#opts button.ability:disabled{cursor:default}
+#opts .ability .glyph{width:5.25cqw;height:5.25cqw;background:#102735;display:grid;place-items:center;flex:none;border:1px solid #55767f;transform:skew(-6deg)}
+#opts .ability .glyph svg{width:3.15cqw;height:3.15cqw;transform:skew(6deg)}
+#opts .ability .detail{font:1.36cqw/1.38 Arial;flex:1}
+#opts .ability b{display:block;font:bold 1.92cqw/1.2 Arial;margin-bottom:.28cqw}
+#opts .ability .mode{display:flex;justify-content:flex-end;gap:.6cqw;align-items:center;width:11cqw;font:bold 1.23cqw Arial;white-space:nowrap;text-transform:uppercase}
+#opts .ability:is(.picked,:enabled) :is(svg,.mode){color:var(--mint)}
+#opts button.ability:enabled:is(:hover,:focus-visible){background:var(--mint);color:#061623}
+#opts button.ability:enabled:is(:hover,:focus-visible) .mode,#opts button.ability:enabled:is(:hover,:focus-visible) .mode svg{color:inherit}
+#game[data-page=skills] #opts button:last-child{width:24cqw;margin-top:.7cqw;height:4cqw;font-size:1.34cqw}
 #home[inert] :is(#choices,#brand,#version){visibility:hidden}
-#objective{max-width:53cqw;white-space:normal}
-@media (prefers-reduced-motion:reduce){button{transition:none!important}}
+@media (pointer:coarse),(max-width:960px){
+ nav button{min-width:4.6cqw;height:4.6cqw}
+ #game[data-page=play] nav button{min-width:5cqw;height:5cqw}
+ #game[data-page=play] nav svg{width:2.5cqw;height:2.5cqw}
+ #act{font-size:1.88cqw;min-height:6.25cqw;max-width:42cqw;bottom:4.5%;left:48%;padding:.75cqw 1.2cqw}
+ #act strong{font-size:1.57cqw;min-height:3.3cqw}
+ #notice{font-size:1.55cqw}
+ .hudLabel{font-size:1.24cqw;letter-spacing:.04cqw}
+ .hudCopy b{font-size:1.82cqw}
+ #objective{padding-right:.6cqw}
+ #skill{gap:.65cqw}
+ .sockets span,#opts .ability .detail{font-size:1.72cqw}
+ #opts .ability b{font-size:2.18cqw}
+ #game[data-page=skills] #sheet{width:80cqw}
+ #game[data-page=skills] #opts button:last-child{width:32cqw;height:5cqw;font-size:1.63cqw}
+ #game[data-page=skills] #message{font-size:1.7cqw}
+ #game[data-page=skills] small{font-size:1.5cqw}
+ #opts .ability .mode{font-size:1.39cqw}
+}
+@media(orientation:portrait){main{width:min(100dvh,177.77778vw);transform:rotate(90deg);position:absolute}}
+@media(prefers-reduced-motion:reduce){button{transition:none!important;animation:none!important}}
+#opts .ability .record{display:inline-block;margin-left:1.15cqw;font:700 1.05cqw/1.2 Arial;letter-spacing:.08cqw;padding:.15cqw .48cqw;border:1px solid currentColor;vertical-align:middle}
 </style>
 <!-- Impact atlas license
 MIT License
@@ -97,7 +166,7 @@ SOFTWARE.
   <div class="subtitle">ABYSS STATION</div>
  </div>
  <div id="choices" class="stack"></div>
- <div id="version"><i></i> v0.1.1a <span>//</span> <span id="vlabel"></span></div>
+ <div id="version"><i></i> v0.1.2 <span>//</span> <span id="vlabel"></span></div>
 </section>
 <aside id="panel" hidden>
  <div id="sheet">
@@ -113,7 +182,16 @@ SOFTWARE.
  <button id="pause" hidden></button>
 </nav>
 <button id="act" hidden></button>
-<output id="objective" hidden></output>
+<section id="tracker" hidden>
+ <output id="objective" aria-live="polite">
+  <span class="hudIcon" aria-hidden="true"></span>
+  <span class="hudCopy"><span class="hudLabel"><span id="questLabel"></span><i id="steps" aria-hidden="true"></i></span><b id="quest"></b></span>
+ </output>
+ <button id="skill" type="button">
+  <span class="hudIcon" aria-hidden="true"></span>
+  <span class="hudCopy"><span class="hudLabel"><span id="skillLabel"></span><kbd>K</kbd></span><b id="skillStatus"></b></span>
+ </button>
+</section>
 <div id="notice" hidden></div>
 </main>
 <script>
@@ -134,7 +212,7 @@ const seedWalls=[
  [1925,211,287,30],[2040,28,25,57],[1870,450,116,22]
 ]
 const doorA=[760,192,28,124],doorB=[1455,180,24,217],grille=[1360,451,14,124]
-let walls=[],mission,save,stageTime=0,cleared=0,clock=0,spawnTime=0
+let walls=[],mission,save,stageTime=0,cleared=0,clock=0
 const level={
  vents:[[1022,702],[1194,397],[1692,397],[1810,678],[2060,548]],
  crew:[[392,316,'yellow'],[572,170,'yellow'],[690,316,'orange'],[865,316,'red'],
@@ -154,7 +232,7 @@ function writeValue(key,value){try{localStorage.setItem(key,JSON.stringify(value
 save=readValue(marker,null)
 if(!save?.mission?.broken||!Array.isArray(save?.survivors))save=null
 let vi=readValue('abyss.vi',true),T=(a,b)=>vi?a:b,t=0,state='intro',keys={},touch={},stick,aim,hero,enemies,shots,dust,inv,cd,dash,boost,flash,arm
-let signal='',signalTime=0,context='',activity=false,blackout=0,ending=0,shards=[],promptSecs=0
+let signal='',signalTime=0,context='',activity=false,blackout=0,ending=0,shards=[]
 function notice(s,n=2.7){signal=s;signalTime=n}
 function geometry(){
  walls=seedWalls.slice()
@@ -170,14 +248,19 @@ function initCrew([x,y,suit,kind='civil'],i){
 }
 function loadStage(snapshot=null){
  const copy=snapshot?JSON.parse(JSON.stringify(snapshot)):null
- mission=copy?.mission||{broken:false,console:false,valve:false,grate:false,east:false,log:false,grab:false,drop:false}
+ mission={broken:false,console:false,valve:false,grate:false,east:false,log:false,grab:false,drop:false,
+  bayCore:false,shaftCore:false,skill:'',practised:false,dashed:false,moved:false,...copy?.mission}
+ // Old checkpoints may already have progressed past the opening tutorial.
+ if(mission.console)mission.moved=true
+ if(!skills.includes(mission.skill)||coreCount()!==2)mission.skill=''
+ resetDashInput()
  clock=stageTime=copy?.time||0;cleared=copy?.cleared||0
  hero={x:242,y:186,hp:100,dx:1,dy:0,...copy?.hero}
  if(copy)hero.hp=Math.max(45,hero.hp)
  geometry()
  enemies=copy?copy.survivors.map((s,i)=>Object.assign(initCrew([s.x,s.y+17,s.suit,s.kind],i),s)):level.crew.map(initCrew)
  inv=1;shots=[];dust=[];cd=dash=boost=flash=0;arm=null;activity=false
- ending=blackout=signalTime=0;context='';promptSecs=5;shards=[];spawnTime=clock
+ ending=blackout=signalTime=0;context='';shards=[]
  resetBody();resetFight();awake=mission.broken
  if(!mission.broken){camX=camY=0;feet=[]}
 }
@@ -196,13 +279,13 @@ function shatter(x,y){
 function breach(){
  if(mission.broken)return
  mission.broken=true;shatter(hero.x,hero.y)
- resetBody();awake=true;camY=0;alarm=4;inv=1;cd=.25;queued=false;hand=null;promptSecs=6
+ resetBody();awake=true;camY=0;alarm=4;inv=1;cd=.25;queued=false;hand=null
  for(let q of enemies)if(dist(q,hero)<260&&clear(q,hero)){q.fear=4;q.threat=hero.x}
  scream(enemies[0]);checkpoint(T('Kính cách ly đã vỡ','Containment breached'))
 }
 function nearby(){
  if(!mission.broken)return 'tank'
- for(let item of sensors){
+ for(let item of interactables){
   if(mission[item.id]||dist(item,hero)>item.range)continue
   if(item.id==='grate'&&Math.abs(hero.y-545)>36)continue
   if(item.id==='grate'||clear(hero,item))return item.id
@@ -212,36 +295,102 @@ function nearby(){
 function use(id){
  if(!id||mission[id]||ending)return
  if(id==='tank'){breach();return}
- mission[id]=true;geometry();promptSecs=5
- let s=sensors.find(q=>q.id===id)
+ const s=interactables.find(q=>q.id===id)
+ if(!s||nearby()!==id)return
+ mission[id]=true;mission.moved=true
+ if(s.core){
+  burst(s,'#77ffeb',18);sfx(360,791,.28,.046,'sine');sfx(554,1120,.36,.035,'sine',.11)
+  checkpoint(readyToUpgrade()?T('Đủ 2 lõi xung','Both cores collected'):T('Lõi xung  1/2','Pulse core  1/2'))
+  return
+ }
+ geometry()
  burst(s,'#7affde',10);sfx(235,560,.26,.052)
  if(id==='log'){
   checkpoint(T('Tìm thấy nhật ký 01','Log 01 recovered'));menu('log');return
  }
  noise(.54,.14,id==='grate'?2650:530);sfx(102,29,.66,.087,'triangle')
  impact=.13
- if(id==='console'){alarm=3.2;checkpoint(T('Khóa A-01 đã nhả','A-01 unlocked'))}
+ if(id==='console'){alarm=3.2;checkpoint(T('Đã mở cửa A-01','A-01 unlocked'))}
  if(id==='valve')checkpoint(T('Đã xả áp cửa B-02','B-02 depressurized'))
  if(id==='grate')checkpoint(T('Lưới chắn đã vỡ','Vent grate broken'))
 }
+function questStep(){
+ if(!mission.broken)return 1
+ if(!mission.console)return 2
+ if(mission.east)return 5
+ return (mission.valve||mission.grate)?4:3
+}
 function objective(){
- if(!mission.broken)return T('Phá vỡ buồng nuôi cấy','Break containment')
- if(!mission.console)return T('Ngắt khóa A-01 tại phòng quan sát','Release A-01 in Observation')
- if(mission.east)return T('Thoát qua cửa phòng nghiên cứu','Escape through the research airlock')
- if(mission.valve)return T('Cửa B-02 đã mở. Tìm lối ra khỏi khu nuôi cấy.','B-02 is open. Leave the culture bay.')
- if(mission.grate)return T('Rời đường ống và tìm cửa phòng nghiên cứu','Leave the duct and find the research airlock')
- return T('Xả áp B-02 hoặc tìm đường qua ống thông gió','Depressurize B-02 or find a way through the vents')
+ switch(questStep()){
+  case 1:return T('Thoát khỏi buồng nuôi cấy','Escape the containment tank')
+  case 2:return T('Mở khóa A-01 ở tầng quan sát','Unlock A-01 in Observation')
+  case 3:return T('Xả áp B-02 hoặc phá lưới ống gió','Vent B-02 or break the grate')
+  case 4:return mission.valve?T('Qua cửa B-02 đã mở','Go through B-02'):T('Bò ra khỏi ống thông gió','Crawl out of the vent')
+  case 5:return T('Thoát qua cửa LAB 02','Go through the LAB 02 door')
+ }
 }
 function interact(dt){
  const id=nearby()
  if((activity||id==='grate'&&boost>0)&&id)use(id)
  activity=false
  if(!mission.east&&hero.x>1760&&mission.console){
-  mission.east=true;promptSecs=4;checkpoint(T('Khoang trung chuyển','Transfer bay'))
+  mission.east=true;checkpoint(T('Khoang trung chuyển','Transfer bay'))
  }
  if(!ending&&mission.east&&dist(hero,exit)<43&&clear(hero,exit)){
   ending=1.3;arm=lock=null;hand=chase=null;noise(.74,.12,680);sfx(350,880,.65,.049)
  }
+}
+
+</script>
+<script>
+// Skill progress belongs to this run. Both optional cores can be collected in either order.
+const sockets=[
+ {id:'bayCore',x:453,y:282,range:57,core:true},
+ {id:'shaftCore',x:899,y:508,range:56,core:true}
+]
+const interactables=[...sensors,...sockets]
+const skills=['double','reach']
+const coreCount=()=>sockets.filter(s=>mission[s.id]).length
+const readyToUpgrade=()=>coreCount()===sockets.length&&!mission.skill
+const skillName=id=>id==='double'?T('Lướt kép','Double dash'):T('Xúc tu dài','Long reach')
+const gripRange=()=>mission.skill==='reach'?273:182
+const dashCapacity=()=>mission.skill==='double'?2:1
+const recharge=1.4
+const dashAvailable=()=>dash<=(dashCapacity()-1)*recharge
+const completedSkills=()=>skills.filter(id=>readValue(marker+'.won.'+id,false))
+function chooseSkill(id){
+ if(state!=='skills'||!readyToUpgrade()||!skills.includes(id))return
+ mission.skill=id
+ mission.practised=false
+ menu('play')
+ burst(hero,'#62ffdb',24)
+ sfx(180,790,.36,.07,'triangle')
+ sfx(590,940,.39,.04,'sine',.16)
+ checkpoint(T('Đã nâng cấp ','Equipped ')+skillName(id))
+}
+let dashBuffer=0,dashHeld=false,dashPending=0
+function resetDashInput(){dashBuffer=dashPending=0;dashHeld=false}
+function requestDash(){
+ if(!mission.broken)return
+ // Two fast taps can arrive between the same pair of rendered frames.
+ dashPending=Math.min(dashCapacity(),dashPending+1)
+ dashBuffer=.20
+}
+function stepDash(held,dt){
+ // Buffer very quick second taps. Holding the key never spends both charges at once.
+ if(held&&!dashHeld&&!dashPending)requestDash()
+ dashHeld=held
+ if(boost<=0&&(dashPending&&dashAvailable()||held&&dash<=0)){
+  const second=dash>0
+  if(dashPending)dashPending--
+  dash=Math.max(0,dash)+recharge
+  boost=.16;inv=Math.max(inv,.23)
+  mission.dashed=true
+  if(second){mission.practised=true;burst(hero,'#6affdf',12)}
+  tone(second?630:350,45)
+ }
+ dashBuffer=Math.max(0,dashBuffer-dt)
+ if(dashBuffer===0)dashPending=0
 }
 
 </script>
@@ -719,7 +868,7 @@ function aimPoint(h=hand){
   return null
  }
  if(!h.mouse&&d>20)h.swept=true
- let scale=Math.min(1,d/48)*(182)/d
+ let scale=Math.min(1,d/48)*gripRange()/d
  return {x:hero.x+x*scale,y:hero.y+y*scale}
 }
 function direction(h=hand){
@@ -777,7 +926,7 @@ function strand(p,f,attack=false){
   }
   disk(x,y,attack?3:1.5,attack?'#ffb25a':'#ff9980')
  }
- if(attack)for(let j=2;j<n;j+=2)disk(pts[j].x,pts[j].y,1.15,'#ffd894')
+ if(attack)for(let j=2;j<n;j+=2)disk(pts[j].x,pts[j].y,1.15,mission.skill==='reach'?mint:'#ffd894')
 }
 function body(p){
  const size=bodyScale()
@@ -800,7 +949,7 @@ function body(p){
  drawDrops()
  let target=aimPoint(hand||mousePos)
  if(target&&state=='play'){
-  let a=Math.atan2(target.y-p.y,target.x-p.x),end=cast(p,a,Math.min(182,dist(p,target)))
+  let a=Math.atan2(target.y-p.y,target.x-p.x),end=cast(p,a,Math.min(gripRange(),dist(p,target)))
   let x=end.x,y=end.y
   for(let i=0;i<4;i++){let b=i*1.57;line(x+cos(b)*5,y+sin(b)*5,x+cos(b)*9,y+sin(b)*9,1.3,lock?gold:'#ffb7a1')}
   if(!lock)disk(x,y,1.2,gold)
@@ -1083,7 +1232,7 @@ function prone(q){
 function hunt(p,dt){
  if(!hand&&!keys.Space)gripUsed=false
  if(gripUsed)return
- let request=hand||queued,a=direction(request),range=182
+ let request=hand||queued,a=direction(request),range=gripRange()
  if(!arm&&hand&&!hand.mouse&&a==null&&(hand.wait=(hand.wait||0)+dt)<.075)return
  if(!arm&&cd<=0&&(queued||keys.Space||hand)){
   let pointer=aimPoint(request),best=Infinity,q=null
@@ -1105,6 +1254,7 @@ function hunt(p,dt){
    if(h.q&&guarded(h.q,p)){
     block(h.q);h.phase='back';h.q=null
    }else if(h.q){
+    if(mission.skill==='reach'&&dist(p,h.q)>182)mission.practised=true
     mission.grab=true; scream(h.q,true);lock=h.q;lock.freeFall=false;lock.burst=lock.warn=0;lock.fear=5;panicAround(lock);lock.alert=false;lock.vx=lock.vy=0;h.phase='hold';h.rx=lock.x-p.x;h.ry=lock.y-p.y
     noise(.14,.09,430);tone(80,35,.17,.07);burst(lock,'#ff826e',9)
    }else h.phase='back'
@@ -1351,7 +1501,10 @@ function hazmat(q,swallow){
  if(work&&!grab&&!down){box(7,-8,4,7,ink);box(7,-7,2,4,'#60e4eb')}
  c.restore()
  if(q.out>0&&!grab){for(let j=0;j<3;j++)disk(q.x+cos(t*4+j*2)*5,q.y-9+sin(t*4+j*2),1,gold)}
- else if(!grab&&q.alert&&!down)txt('!',q.x,q.y-21,9,'#ffd999','center')
+ else if(!grab&&q.alert&&!down){
+  // Crew alarm ticks are distinct from the interactive beacons.
+  for(const side of [-1,1])line(q.x+side*2,q.y-21,q.x+side*4,q.y-25,1.5,'#ff804e')
+ }
 }
 
 </script>
@@ -1604,6 +1757,22 @@ function machinery(X,Y){
    monitor(x-14,y-11,28,19,color);box(x-14,y+12,29,3,color)
   }
  }
+ for(const {id,x,y} of sockets){
+  if(x<X-30||x>X+670||y<Y-46||y>Y+383)continue
+  const active=!mission[id],color=active?mint:'#4e7782'
+  box(x-15,y+26,30,8,ink);box(x-11,y+27,22,3,'#426773')
+  box(x-11,y-16,22,42,ink);box(x-10,y-13,20,35,'#244958')
+  box(x-8,y-12,16,32,'#031423');box(x-6,y-11,12,30,'#08303a')
+  for(const s of [-1,1]){box(x+s*11-1,y-9,3,27,'#577587');box(x+s*11-1,y-8,2,12,color)}
+  for(const b of [-16,21]){box(x-13,y+b,26,4,'#132b38');box(x-7,y+b+1,14,2,color)}
+  if(active){
+   const z=y+2+2*sin(t*3)
+   lit(x,z,58,mint);glow(x,z,14,'#42ffd6ab')
+   poly([x,z-10,x+6,z,x,z+10,x-6,z],mint)
+   poly([x,z-7,x+2,z,x,z+7,x-3,z],'#f4fff2')
+   for(let j=0;j<6;j++)box(x+sin(j*2.5+t)*13,y+17-(j*6+t*13)%28,1,2,mint)
+  }
+ }
  for(let [x,y] of level.vents){
   let z=ventPhase(x)
   stripes(x-17,y,34,6)
@@ -1667,15 +1836,20 @@ function foreground(p,X,Y){
  g.addColorStop(0,'#01050a00');g.addColorStop(1,'#00071294');box(0,0,640,360,g)
 }
 function hud(p){
- box(12,13,123,31,'#010c17e0');box(12,13,2,31,red)
- txt('M-01',21,26,9,'#f4eae9');txt(Math.ceil(p.hp)+' HP',127,26,8,'#e5fbf8','right')
- box(21,31,106,4,'#38202c');box(21,31,106*cl(p.hp/100,0,1),4,'#f74653')
- if(p.hp>100)box(21,31,106*(p.hp-100)/50,4,'#fa9635')
- box(21,38,106,1,'#214343');box(21,38,106*(1-Math.max(0,dash)/1.4),1,mint)
+ box(12,8,123,31,'#010c17ef');box(12,8,2,31,red)
+ txt('M-01',21,20,9,'#f4eae9');txt(Math.ceil(p.hp)+' HP',127,20,9,'#e5fbf8','right')
+ box(21,25,106,4,'#38202c');box(21,25,106*cl(p.hp/100,0,1),4,'#f74653')
+ if(p.hp>100)box(21,25,106*(p.hp-100)/50,4,'#fa9635')
+ const count=dashCapacity(),w=count===1?106:51
+ for(let i=0;i<count;i++){
+  const x=21+i*55,f=cl(count-i-Math.max(0,dash)/recharge,0,1)
+  box(x,32,w,2,'#214343');box(x,32,Math.round(w*f),2,mint)
+ }
  if(tactile()||stick||Object.keys(touch).length){
   let a=stick||{x:69,y:288},[u,v]=aim||[0,0],f=23/Math.max(23,H(u,v));disk(a.x,a.y,37,'#92e9fd32');disk(a.x+u*f,a.y+v*f,15,'#b2ffff99')
-  for(let [x,y,r,col,str] of [[490,303,24,dash>0?'#536278':mint,'»'],[568,284,35,red,'✹']]){
+  for(let [x,y,r,col,str] of [[490,303,24,dashAvailable()?mint:'#536278','»'],[568,284,35,red,'✹']]){
    disk(x,y,r,col+'99');disk(x,y,r-2,'#081023aa');txt(str,x,y+8,26,col,'center')
+   if(str==='»'&&count===2)for(let i=0;i<2;i++)box(x-10+i*12,y+12,8,3,dash<=recharge*(1-i)?mint:'#435766')
   }
  }
 }
@@ -1718,6 +1892,12 @@ function logo(){
  v.restore()
 }
 const iconDefs={
+ quest:'<path d="M12 1 23 12 12 23 1 12Z" fill="currentColor" stroke="none"/><path d="M12 6v8m0 2v2" stroke="#061422" stroke-width="2.6"/>',
+ core:'<path d="m12 2 7 10-7 10-7-10zM3 6 1 9v6l2 3M21 6l2 3v6l-2 3"/><path d="m12 7 3 5-3 5-3-5z" fill="currentColor" stroke="none"/>',
+ double:'<path d="M3 4h5l6 8-6 8H3l6-8zm9 0h5l6 8-6 8h-5l6-8z" fill="currentColor" stroke="none"/>',
+ reach:'<path d="M2 21C1 10 9 6 16 7m-10 14C5 13 11 10 16 11M14 3l8 4-5 2 5 2-8 4M4 15l3 2m0-7 2 3m2-6 1 4"/>',
+ tick:'<path d="m4 12 5 5L20 6" stroke-width="3"/>',
+ lock:'<path d="M7 10V7a5 5 0 0 1 10 0v3M4 10h16v11H4zm8 4v4"/>',
  demo:'<rect x="2" y="4" width="20" height="14" rx="2"/><path d="m10 8 5 3-5 3zM7 21h10"/>',
  play:'<path d="M6 3 21 12 6 21Z" fill="currentColor" stroke="none"/>',
  chapters:'<path d="m3 7 9-4 9 4-9 4zM3 12l9 4 9-4M3 17l9 4 9-4"/>',
@@ -1742,18 +1922,19 @@ function navigation(){
   let b=$('#'+k);b.innerHTML=icon(i)+(k==='lang'?(vi?'VI':'EN'):'')
   b.title=title;b.setAttribute('aria-label',title)
  }
+ $('#game').dataset.page=state
  $('#pause').hidden=state!=='play'
  $('#lang').hidden=state==='play'
  $('#vlabel').textContent=T('CHƯƠNG 01  ·  THỨC TỈNH','CHAPTER 01  ·  AWAKENING')
 }
 function menu(s){
- state=s;keys={};touch={};stick=aim=hand=chase=mousePos=null;queued=false;activity=false
+ state=s;keys={};touch={};stick=aim=hand=chase=mousePos=null;queued=false;activity=false;resetDashInput()
  const home=s==='intro',play=s==='play'
  if(s==='intro'||s==='pause'||s==='dead'||s==='win')parentMenu=s
  $('#home').hidden=!(home||parentMenu==='intro'&&!play&&s!=='log')
  $('#home').inert=!home
  $('#panel').hidden=home||play
- $('#act').hidden=$('#objective').hidden=$('#notice').hidden=true
+ $('#act').hidden=$('#tracker').hidden=$('#notice').hidden=true
  navigation()
  if(play){parentMenu='pause';$('#home').hidden=true;document.activeElement?.blur();return}
  const list=$(home?'#choices':'#opts')
@@ -1780,8 +1961,13 @@ function menu(s){
   item('gear',T('Cài đặt','Settings'),()=>menu('settings'))
   return
  }
+ if(s==='skills'){
+  showSkillMenu(heading,list)
+  item('back',T('Trở lại trạm','Back to the station'),()=>menu('play'))
+  return
+ }
  if(s==='chapters'){
-  heading(ch,intro,explain+'\n\n<b>'+T('MAP 01','MAP 01')+'</b>   /   '+(hasWon()?T('Đã thoát','Escaped'):save?T('Đang chơi','In progress'):T('Đã mở','Unlocked'))+'\n'+T('Map 02–06 đang chờ phát triển.','Maps 02–06 are not available yet.'))
+  heading(ch,intro,explain+'\n\n<b>'+T('MAP 01','MAP 01')+'</b>   /   '+(hasWon()?T('Đã thoát','Escaped'):save?T('Đang chơi','In progress'):T('Đã mở','Unlocked'))+'\n'+T('Kỹ năng đã dùng để thoát  ','Skills used to escape  ')+completedSkills().length+'/2'+'\n'+T('Map 02–06 đang chờ phát triển.','Maps 02–06 are not available yet.'))
   item('play',T('Chơi từ đầu','Play from start'),goNew,true)
   if(!$('#game').hasAttribute('data-standalone')){
    const number=$('#game').dataset.chapter
@@ -1791,14 +1977,15 @@ function menu(s){
    list.append(link)
   }
  }else if(s==='guide'){
-  const rows=tactile()?[[T('Kéo bên trái','Drag on left'),T('Di chuyển','Move')],[T('Nút đỏ','Red pad'),T('Giữ để bắt, rê để kéo','Hold to grab, drag to pull')],['»',T('Lướt nhanh','Dash')],[T('Chạm lời nhắc','Tap prompt'),T('Tương tác','Interact')]]:[
+  const rows=tactile()?[[T('Kéo bên trái','Drag on left'),T('Di chuyển','Move')],[T('Nút đỏ','Red pad'),T('Giữ để bắt, rê để kéo','Hold to grab, drag to pull')],['»',T('Lướt nhanh','Dash')],[T('Chạm lời nhắc','Tap prompt'),T('Tương tác gần dấu !','Interact near a !')],[T('Ô kỹ năng','Skill button'),T('Xem nâng cấp','View upgrades')]]:[
    ['WASD / ↑ ← ↓ →',T('Di chuyển, bám tường và trần','Move, cling to walls and ceilings')],
    [T('Chuột phải','Right mouse'),T('Bò theo con trỏ','Crawl towards cursor')],
    [T('Chuột trái / Space','Left mouse / Space'),T('Giữ để bắt, buông để thả','Hold to grab, release to drop')],
    ['Shift',T('Lướt nhanh, phá lưới chắn','Dash, break vent grates')],
-   ['E',T('Tương tác ở gần','Interact at close range')],
-   ['P / Esc',T('Tạm dừng, xem mục tiêu','Pause and review objective')]]
-  heading('M-01   /   SPECIMEN',T('Điều khiển','Controls'),rows.map(r=>'<div class="control"><b>'+r[0]+'</b>'+r[1]+'</div>').join('')+'\n'+T('Kéo con mồi sát lõi để hấp thụ. Quay lại vệt máu trong 7 giây để hồi phục.','Pull prey to the core to feed. Retrace your trail within 7 seconds to heal.'))
+   ['E',T('Tương tác gần dấu !','Interact near a !')],
+   ['K',T('Xem nâng cấp kỹ năng','View skill upgrades')],
+   ['P / Esc',T('Tạm dừng','Pause')]]
+  heading('M-01   /   SPECIMEN',T('Điều khiển','Controls'),rows.map(r=>'<div class="control"><b>'+r[0]+'</b>'+r[1]+'</div>').join('')+'\n'+T('Kéo mồi về lõi để ăn. Quay lại vệt máu trong 7 giây để hồi máu. Tìm 2 lõi xung để nâng kỹ năng.','Pull prey to the core to feed. Retrace your trail within 7 seconds to heal. Find 2 pulse cores to upgrade.'))
  }else if(s==='settings'){
   heading('MUTATION   /   ABYSS STATION',T('Cài đặt','Settings'),'<label>'+T('Âm lượng','Volume')+'<input type="range" min="0" max="100" value="'+Math.round(volume*100)+'"><b id="level">'+Math.round(volume*100)+'%</b></label>')
   $('input').oninput=e=>{volume=e.target.value/100;sound=volume>0;levels();navigation();$('#level').textContent=e.target.value+'%';tone(420,410,.07,.07)}
@@ -1814,7 +2001,14 @@ function menu(s){
   let paused=s==='pause',win=s==='win'
   let title=paused?T('Tạm dừng','Paused'):win?T('Đã thoát buồng nuôi','Containment escaped'):T('Mất tín hiệu','Signal lost')
   let stats=T('Thời gian','Time')+'  '+Math.floor(clock/60)+':'+String(Math.floor(clock%60)).padStart(2,'0')+'   ·   '+T('Nhật ký ','Log ')+(mission.log?'1/1':'0/1')+'   ·   '+T('Hấp thụ ','Consumed ')+cleared
-  heading(ch+'   /   MAP 01',title,paused?'<b>'+intro+'</b>\n'+objective():win?T('Sau cánh cửa, một giọng nói vang lên.\n“Đừng bật đèn. Nó đang nghe chúng ta.”\n\n','Beyond the door, a voice whispers.\n“Leave the lights off. It can hear us.”\n\n')+stats+'\n<b>'+T('Tiếp theo · Map 02 — Phòng nghiên cứu','Up next · Map 02 — Research laboratory')+'</b>':stats)
+  const status=mission.skill?skillName(mission.skill):T('Lõi xung ','Pulse cores ')+coreCount()+'/2'
+  if(win){
+   const won=completedSkills()
+   const next=skills.find(id=>!won.includes(id))
+   stats+='\n<b>'+status+'</b>   ·   '+T('Kỹ năng đã dùng để thoát  ','Skills used to escape  ')+won.length+'/2'
+   if(next)stats+='\n'+(mission.skill?T('Chơi lại để thử ','Replay to try ')+skillName(next)+'.':T('Tìm đủ 2 lõi xung để chọn kỹ năng.','Collect both cores to choose a skill.'))
+  }
+  heading(ch+'   /   MAP 01',title,paused?'<b>'+intro+'</b>\n'+objective()+'\n'+status:win?T('Sau cánh cửa, một giọng nói vang lên.\n“Đừng bật đèn. Nó đang nghe chúng ta.”\n\n','Beyond the door, a voice whispers.\n“Leave the lights off. It can hear us.”\n\n')+stats+'\n<b>'+T('Tiếp theo · Map 02 — Phòng nghiên cứu','Up next · Map 02 — Research laboratory')+'</b>':stats)
   item('play',win?T('Chơi lại','Replay'):paused?T('Tiếp tục','Resume'):T('Từ điểm lưu','Retry checkpoint'),win?fresh:resume,true)
   if(paused){
    item('help',T('Hướng dẫn','Controls'),()=>menu('guide'))
@@ -1841,7 +2035,17 @@ $('#full').onclick=async()=>{
  catch{$('#full').title=T('Chế độ toàn màn hình bị trình duyệt chặn','Browser blocked fullscreen');if(state==='play')notice($('#full').title)}
 }
 $('#pause').onclick=()=>menu('pause')
-$('#act').onclick=()=>{if(state==='play')activity=true}
+function openSkills(){
+ if(state!=='play'||ending>0)return
+ initSound();tone(475,720,.12,.033)
+ menu('skills')
+}
+$('#skill').onclick=openSkills
+$('#act').onclick=()=>{
+ if(state!=='play')return
+ if($('#act').dataset.mode==='upgrade')openSkills()
+ else if(nearby())activity=true
+}
 onkeydown=e=>{
  if(e.altKey||e.ctrlKey||e.metaKey)return
  if(state==='play'){
@@ -1851,16 +2055,19 @@ onkeydown=e=>{
   if(e.target?.tagName==='BUTTON'&&e.code==='Space')return
   if(e.code==='Space'){if(mission.broken)queued={};else activity=true}
   if(e.code==='KeyE')activity=true
+  if(e.code==='KeyK'){e.preventDefault();openSkills();return}
+  if(e.code==='ShiftLeft'||e.code==='ShiftRight')requestDash()
   if(e.code==='Escape'||e.code==='KeyP')menu('pause')
  }else{
   if(e.repeat)return
-  let list=[...document.querySelectorAll((state==='intro'?'#choices':'#opts')+' button')]
+  let list=[...document.querySelectorAll((state==='intro'?'#choices':'#opts')+' button:not(:disabled)')]
+  if(state==='skills'&&['KeyK','Escape','KeyP'].includes(e.code)){menu('play');return}
   if(e.code==='Escape'||e.code==='KeyP'){
    if(state==='pause'||state==='log')begin(true)
    else if(state!=='intro')menu(state==='dead'||state==='win'?'intro':parentMenu)
   }
-  if(['ArrowUp','ArrowDown','KeyW','KeyS'].includes(e.code)){
-   e.preventDefault();let i=list.indexOf(document.activeElement),dir=['KeyW','ArrowUp'].includes(e.code)?-1:1
+  if(['ArrowUp','ArrowDown','KeyW','KeyS'].includes(e.code)||state==='skills'&&['ArrowLeft','ArrowRight'].includes(e.code)){
+   e.preventDefault();let i=list.indexOf(document.activeElement),dir=['KeyW','ArrowUp','ArrowLeft'].includes(e.code)?-1:1
    list[i===-1?(dir<0?list.length-1:0):(i+list.length+dir)%list.length]?.focus()
   }
   if(e.code==='Enter'&&e.target?.tagName!=='BUTTON'){e.preventDefault();list[0]?.click()}
@@ -1883,6 +2090,140 @@ function dusting(){
  }
 }
 
+// The player opens this panel deliberately. Picking up a core never interrupts the run.
+function showSkillMenu(heading,list){
+ const ready=readyToUpgrade(),equipped=mission.skill
+ const title=equipped?T('Kỹ năng hiện tại','Equipped skill'):ready?T('Chọn một kỹ năng','Choose a skill'):T('Tìm hai lõi xung','Find two pulse cores')
+ const spots=[T('Buồng nuôi cấy','Culture bay'),T('Sàn dưới giếng áp suất','Lower pressure shaft')]
+ const controls=tactile()?['»',T('nút đỏ','the red pad')]:['Shift','Space']
+ let note=equipped?T('Chơi lại từ đầu để thử kỹ năng còn lại.','Start a new run to try the other skill.'):
+  ready?T('Hiệu lực kéo dài đến hết lượt chơi này.','Choose one upgrade for this run.'):
+  T('Tìm dấu ! màu xanh ngọc để lấy lõi và nâng kỹ năng.','Look for teal ! markers to collect both cores and unlock a skill.')
+ const inventory=sockets.map((s,i)=>'<span class="'+(mission[s.id]?'found':'')+'">'+icon(mission[s.id]?'tick':'core')+spots[i]+'</span>').join('')
+ heading('M-01   /   '+T('LÕI XUNG','PULSE CORES')+'    '+coreCount()+'/2',title,note+'<div class="sockets">'+inventory+'</div>')
+ for(const id of skills){
+  const picked=id===equipped,won=completedSkills().includes(id)
+  const button=document.createElement('button')
+  button.type='button';button.className='ability'+(picked?' picked':'')
+  const desc=id==='double'?T('Tích được 2 lượt lướt. Nhấn '+controls[0]+' hai lần để lướt qua hơi nóng.','Store 2 dashes. Tap '+controls[0]+' twice to cross a burst of steam.'):
+   T('Tầm bắt tăng 50%. Giữ '+controls[1]+' để tóm con mồi từ xa.','Extend reach by 50%. Hold '+controls[1]+' to catch distant prey.')
+  const badge=picked?T('Đang dùng','Equipped'):equipped?T('Lượt khác','Next run'):ready?T('Chọn','Select'):T('Đã khóa','Locked')
+  button.innerHTML='<span class="glyph">'+icon(id)+'</span><span class="detail"><b>'+skillName(id)+(won?'<small class="record">'+T('ĐÃ THOÁT','ESCAPED')+'</small>':'')+'</b>'+desc+'</span><span class="mode">'+badge+icon(picked?'tick':ready?'play':'lock')+'</span>'
+  button.disabled=!ready
+  button.onclick=()=>chooseSkill(id)
+  list.append(button)
+ }
+}
+
+</script>
+<script>
+// Always-visible goals, with local cues only. Never point to an off-screen object.
+const tank={id:'tank',x:242,y:105}
+const airlock={id:'exit',x:exit.x,y:exit.y}
+function activeMarkers(){
+ if(!mission.broken)return [tank]
+ const list=interactables.filter(item=>!mission[item.id])
+ if(mission.east)list.push(airlock)
+ return list
+}
+function cuePoint(item,Y){
+ const lift={tank:43,exit:13,valve:36,grate:31,log:32,console:33}
+ const y=item.y-(lift[item.id]||36)
+ // Decide which side to use before bobbing so the badge never jumps on every pulse.
+ const below=y-Y<55
+ return {x:item.x,y:(below?item.y+33:y)+(reduce?0:Math.round(2*sin(t*3.5+item.x))),below}
+}
+function tapTarget(x,y){
+ const id=nearby()
+ if(!id||id==='tank')return false
+ const item=interactables.find(s=>s.id===id)
+ const world={x:x+camX,y:y+camY}
+ return dist(world,cuePoint(item,camY))<23||dist(world,item)<26
+}
+function drawCues(X,Y,id){
+ if(ending>0||blackout>.5)return
+ for(const item of activeMarkers()){
+  const point=cuePoint(item,Y),x=point.x-X,y=point.y-Y
+  if(x<10||x>630||item.y-Y<0||item.y-Y>359)continue
+  if(y<52||y>346)continue
+  const near=item.id===id||item.id==='exit'
+  const color=item.core?mint:item.id==='log'?'#c5bcff':gold
+  c.save();c.translate(Math.round(x),Math.round(y))
+  const fill=near?color:'#07121e',mark=near?'#081522':color
+  glow(0,0,near?24:18,color+(near?'75':'38'))
+  poly([0,-13,13,0,0,13,-13,0],ink)
+  poly([0,-11,11,0,0,11,-11,0],color)
+  poly([0,-9,9,0,0,9,-9,0],fill)
+  if(item.id==='exit'){
+   box(-5,-1,9,2,mark)
+   for(let i=0;i<5;i++){box(3-i,-i,2,2,mark);box(3-i,i,2,2,mark)}
+  }else{
+   box(-1,-6,3,8,mark);box(-1,3,3,3,mark)
+   const flip=point.below?-1:1
+   poly([-4,14*flip,4,14*flip,0,18*flip],color)
+  }
+  c.restore()
+ }
+}
+function updateTracker(){
+ const strip=$('#tracker'),step=questStep(),n=coreCount(),ready=readyToUpgrade()
+ strip.hidden=ending>0
+ const token=[vi,step,mission.valve,n,mission.skill,tactile()].join('/')
+ if(strip.dataset.key===token)return
+ strip.dataset.key=token
+ $('#objective .hudIcon').innerHTML=icon('quest')
+ $('#questLabel').textContent=T('NHIỆM VỤ','OBJECTIVE')+'  0'+step+'/05'
+ $('#steps').innerHTML=Array.from({length:5},(_,i)=>'<i'+(i<step?' class="on"':'')+'></i>').join('')
+ $('#quest').textContent=objective()
+ const skill=$('#skill')
+ skill.className=ready?'ready':mission.skill?'equipped':''
+ $('#skill .hudIcon').innerHTML=icon(mission.skill||'core')
+ $('#skillLabel').textContent=mission.skill?T('KỸ NĂNG','SKILL'):ready?T('ĐỦ 2/2 LÕI','2/2 CORES'):T('NÂNG KỸ NĂNG','UPGRADE')
+ $('#skill kbd').hidden=tactile()
+ $('#skillStatus').textContent=mission.skill?skillName(mission.skill):ready?T('Chọn kỹ năng','Pick a skill'):T('Lõi xung','Pulse cores')+'  '+n+'/2'
+ skill.title=mission.skill?skillName(mission.skill):T('Xem nâng cấp','View upgrades')
+}
+function actionHint(id,mobile){
+ const tap=mobile?T('CHẠM','TAP'):'E'
+ const grab=mobile?T('NÚT ĐỎ','RED PAD'):T('CHUỘT TRÁI','LEFT MOUSE')
+ if(id){
+  const labels={
+   tank:T('Đập vỡ kính','Shatter the glass'),console:T('Mở khóa A-01','Unlock A-01'),
+   log:T('Đọc nhật ký','Read shift log'),grate:T('Phá lưới chắn','Break the grate'),
+   valve:T('Xả áp B-02','Vent B-02')
+  }
+  return [tap,labels[id]||T('Lấy lõi xung','Collect pulse core'),'interact']
+ }
+ if(lock){
+  if(!hand)return ['SPACE',T('Nhả phím để thả con mồi','Release to drop prey')]
+  return ['',mobile?T('Rê ra rồi kéo về tâm nút đỏ để hấp thụ','Drag out, then back to the red pad to feed'):T('Kéo mồi sát lõi để ăn · Buông để thả','Drag prey to your core to feed · Release to drop')]
+ }
+ if(readyToUpgrade())return [mobile?T('CHẠM','TAP'):'K',T('Chọn một kỹ năng mới','Pick a new skill'),'upgrade']
+ if(!mission.moved)return mobile?[T('KÉO BÊN TRÁI','DRAG ON LEFT'),T('Bò trên tường và trần','Climb walls and ceilings')]:['WASD',T('Bò trên tường và trần','Climb walls and ceilings')]
+ if(mission.east&&dist(hero,exit)<172)return ['',T('Đi vào cửa LAB 02','Move into the LAB 02 airlock')]
+ if(!mission.practised&&mission.skill==='double')return [mobile?'»':'SHIFT',T('Nhấn hai lần để lướt liên tiếp','Tap twice to dash twice')]
+ if(!mission.practised&&mission.skill==='reach'&&enemies.some(q=>dist(q,hero)<gripRange()&&clear(q,hero)))
+  return [mobile?grab:'SPACE',T('Giữ để bắt xa hơn 50%','Hold to grab from 50% farther')]
+ if(!mission.console&&interactables.some(s=>!mission[s.id]&&dist(s,hero)<142&&clear(hero,s)))return ['!',T('Lại gần để tương tác','Move closer to interact')]
+ if(!mission.console&&hero.x>425&&hero.y>192)return [mobile?T('KÉO','DRAG'):'WASD',T('Vòng qua mép sàn để bò lên trên','Climb around the edge of the platform')]
+ if(mission.console&&hero.y<170&&hero.x>425&&hero.x<760)return ['',T('Cửa A-01 đã mở ở tầng dưới','A-01 is open on the lower level')]
+ if(!mission.grab&&hero.x<750&&enemies.some(q=>dist(q,hero)<gripRange()&&clear(q,hero)))return [grab,T('Giữ để bắt · Buông để thả','Hold to grab · Release to drop')]
+ if(mission.console&&!mission.dashed&&level.vents.some(([x,y])=>Math.abs(x-hero.x)<190&&y>hero.y&&y-hero.y<200&&clear(hero,{x,y:y-16})))
+  return [mobile?'»':'SHIFT',T('Lướt để né hơi nóng','Dash to dodge steam')]
+ return []
+}
+function hint(id){
+ updateTracker()
+ const el=$('#act'),msg=$('#notice')
+ const [key,caption,mode='tip']=actionHint(id,tactile())
+ el.hidden=!caption||ending>0||blackout>.5
+ const content=(key?'<strong>'+key+'</strong>':'')+(caption||'')
+ if(context!==content){el.innerHTML=content;context=content}
+ if(el.dataset.mode!==mode){el.dataset.mode=mode;el.disabled=mode==='tip'}
+ msg.hidden=signalTime<=0||ending>0||blackout>.5
+ if(msg.textContent!==signal)msg.textContent=signal
+}
+
 </script>
 <script>
 function point(e){let a=cv.getBoundingClientRect(),x=(e.clientX-a.left)/a.width,y=(e.clientY-a.top)/a.height;return innerWidth<innerHeight?[y*640,(1-x)*360]:[x*640,y*360]}
@@ -1891,10 +2232,11 @@ cv.onpointerdown=e=>{
  if(!mission.broken){activity=true;return}
  cv.setPointerCapture(e.pointerId)
  let [x,y]=point(e),id=e.pointerId,mouse=e.pointerType=='mouse'
+ if(e.button===0&&tapTarget(x,y)){activity=true;return}
  if(mouse&&e.button===0&&nearby()&&Math.hypot(x+camX-hero.x,y+camY-hero.y)<80){activity=true;return}
  if(mouse&&e.button===2){chase={x,y,id};return}
  if(!mouse&&x<320){stick={x,y,id};aim=[0,0]}
- else if(!mouse&&H(x-490,y-303)<36)touch[id]='dash'
+ else if(!mouse&&H(x-490,y-303)<36){touch[id]='dash';requestDash()}
  else{hand={x,y,a:x,b:y,id,mouse};queued=hand}
 }
 cv.oncontextmenu=e=>e.preventDefault()
@@ -1913,13 +2255,15 @@ function update(dt){
  if(ending>0){
   ending-=dt
   if(ending<=0){
-   save=null;writeValue(marker,null);writeValue(marker+'.won',true);menu('win')
+   save=null;writeValue(marker,null);writeValue(marker+'.won',true)
+   if(mission.skill)writeValue(marker+'.won.'+mission.skill,true)
+   menu('win')
   }
   return
  }
  clock+=dt;stageTime+=dt
  impact-=dt;inv-=dt;cd-=dt;dash-=dt;boost-=dt;flash-=dt;chew-=dt
- signalTime-=dt;promptSecs-=dt;blackout-=dt;ambience(dt)
+ signalTime-=dt;blackout-=dt;ambience(dt)
  let p=hero,v=Object.values(touch),x=+!!(keys.KeyD||keys.ArrowRight)-!!(keys.KeyA||keys.ArrowLeft),y=+!!(keys.KeyS||keys.ArrowDown)-!!(keys.KeyW||keys.ArrowUp)
  if(aim)[x,y]=aim
  if(chase){x=chase.x+camX-p.x;y=chase.y+camY-p.y;if(H(x,y)<8)x=y=0}
@@ -1934,43 +2278,17 @@ function update(dt){
   return
  }
  if(m&&(!stick||m>3)){p.dx=x/m;p.dy=y/m;guide(p)}
- if(rush&&dash<=0){dash=1.4;boost=.16;inv=Math.max(inv,.23);tone(350,45)}
+ stepDash(!!rush,dt)
  let oldX=p.x,oldY=p.y
  crawl(p,boost>0?1:(slow>0?.52:1)*(chase?cl(m/44,0,1):stick?cl((m-3)/19,0,1):Math.min(1,m)),dt)
  let travelled=m>3&&stick||!stick&&m>.05||boost>0?H(p.x-oldX,p.y-oldY):0
+ if(!mission.moved&&m>0&&H(p.x-242,p.y-186)>94)mission.moved=true
  bleed(p,travelled,dt)
  hunt(p,dt);contactMeal(p);crew(p,dt);simulateHazards(p,dt)
  dust=dust.filter(z=>{z.x+=cos(z.a)*z.v*dt;z.y+=sin(z.a)*z.v*dt;return(z.l-=dt)>0})
  shards=shards.filter(z=>{z.vy+=dt*561;z.x+=dt*z.vx;z.y+=dt*z.vy;z.a+=dt*12;if(z.y>314){z.y=314;z.vy*=-.22};return (z.l-=dt)>0})
  if(p.hp<=0){menu('dead');return}
  interact(dt)
-}
-function hint(){
- let id=nearby(),touchscreen=tactile(),caption='',key=touchscreen?'':('E')
- if(id){
-  let vals={console:T('Ngắt khóa A-01','Release A-01'),log:T('Đọc nhật ký','Read log'),grate:T('Phá lưới chắn','Break grate'),valve:T('Xả áp B-02','Release pressure'),tank:T('Phá buồng kính','Break the glass')}
-  caption=vals[id]
- }else if(lock){
-  key='';caption=T('Buông để thả  ·  Kéo sát thân để hấp thụ','Release to drop  ·  Pull close to feed')
- }else if(!mission.grab&&hero.x<750&&enemies.some(q=>dist(q,hero)<165&&clear(q,hero))){
-  key=touchscreen?T('NÚT ĐỎ','RED PAD'):T('CHUỘT TRÁI','LEFT CLICK')
-  caption=T('Giữ để bắt  ·  Buông để thả','Hold to grab  ·  Release to drop')
- }else if(!mission.console&&clock-spawnTime<9){
-  key=touchscreen?T('KÉO BÊN TRÁI','DRAG LEFT SIDE'):'WASD'
-  caption=T('Di chuyển trên tường và trần','Crawl along walls and ceilings')
- }else if(mission.console&&!mission.east&&hero.x>930&&hero.y<395&&clock-spawnTime<80){
-  key=touchscreen?'»':'SHIFT';caption=T('Lướt để tránh hơi nóng','Dash past steam vents')
- }
- const el=$('#act'),ob=$('#objective'),msg=$('#notice')
- el.hidden=!caption||ending>0||blackout>.5
- const content=(key?'<strong>['+key+']</strong>  ':'')+caption
- if(context!==content){el.innerHTML=content;context=content}
- el.style.pointerEvents=id?'auto':'none'
- let obj=!mission.broken?T('01   /   BUỒNG NUÔI CẤY','01   /   CONTAINMENT CHAMBER'):objective()
- ob.hidden=promptSecs<=0||ending>0||blackout>.5
- if(ob.textContent!==obj)ob.textContent=obj
- msg.hidden=signalTime<=0||ending>0||blackout>.5
- if(msg.textContent!==signal)msg.textContent=signal
 }
 function draw(){
  let p=hero,X=cl(Math.round(camX+(impact>0&&!reduce?sin(t*158)*3:0)),0,W-640),Y=cl(Math.round(camY+(impact>0&&!reduce?cos(t*162)*3:0)),0,B-360)
@@ -1979,7 +2297,9 @@ function draw(){
  drawMeals(p);drawShots()
  for(let z of dust)box(z.x,z.y,3,3,z.col)
  if(mission.broken)body(p);else incubate(p)
- paintFx();foreground(p,X,Y);hud(p);hint()
+ paintFx();foreground(p,X,Y)
+ const id=nearby()
+ drawCues(X,Y,id);hud(p);hint(id)
 }
 let last=0
 function loop(now){
