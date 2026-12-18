@@ -130,6 +130,20 @@ h2{font:bold 3.6cqw/1.1 Arial;letter-spacing:-.12cqw;text-transform:uppercase;ma
 @media(orientation:portrait){main{width:min(100dvh,177.77778vw);transform:rotate(90deg);position:absolute}}
 @media(prefers-reduced-motion:reduce){button{transition:none!important;animation:none!important}}
 #opts .ability .record{display:inline-block;margin-left:1.15cqw;font:700 1.05cqw/1.2 Arial;letter-spacing:.08cqw;padding:.15cqw .48cqw;border:1px solid currentColor;vertical-align:middle}
+#carry{position:absolute;right:2.3%;bottom:4.4%;min-height:4.7cqw;padding:.6cqw 1cqw;gap:.7cqw;z-index:3;background:#0c151eee;color:#ffd58a;border:1px solid #e9a84ea1;border-bottom:.24cqw solid #ffb854;clip-path:polygon(.7cqw 0,100% 0,100% calc(100% - .7cqw),calc(100% - .7cqw) 100%,0 100%,0 .7cqw);font:bold 1.46cqw Arial;letter-spacing:0}
+#carry svg{width:2.1cqw;height:2.1cqw}
+#carry kbd{border:1px solid currentColor;min-width:2.34cqw;padding:.35cqw;font:bold 1.29cqw var(--mono)}
+#carry.loaded,#carry:is(:hover,:focus-visible){background:#ffbd5b;color:#0e1621}
+#game[data-page=guide] #sheet{width:58cqw}
+#game[data-page=guide] #message{max-width:56cqw;font-size:1.42cqw;margin-bottom:1cqw}
+#game[data-page=guide] .control{padding:.38cqw 0}
+@media(pointer:coarse){
+ #carry{right:4%;bottom:34%;min-height:6.7cqw;min-width:16cqw;justify-content:center;font-size:1.78cqw;gap:1.1cqw}
+ #carry svg{width:2.8cqw;height:2.8cqw}
+ #game[data-page=guide] #message{font-size:1.72cqw;max-width:65cqw}
+ #game[data-page=guide] #sheet{width:66cqw}
+ #game[data-page=guide] #message b{font-size:1.68cqw}
+}
 </style>
 <!-- Impact atlas license
 MIT License
@@ -166,7 +180,7 @@ SOFTWARE.
   <div class="subtitle">ABYSS STATION</div>
  </div>
  <div id="choices" class="stack"></div>
- <div id="version"><i></i> v0.1.2 <span>//</span> <span id="vlabel"></span></div>
+ <div id="version"><i></i> v0.1.3 <span>//</span> <span id="vlabel"></span></div>
 </section>
 <aside id="panel" hidden>
  <div id="sheet">
@@ -181,6 +195,7 @@ SOFTWARE.
  <button id="full"></button>
  <button id="pause" hidden></button>
 </nav>
+<button id="carry" hidden></button>
 <button id="act" hidden></button>
 <section id="tracker" hidden>
  <output id="objective" aria-live="polite">
@@ -203,7 +218,7 @@ const W=2240,B=860,stage=0,exit={x:2110,y:162}
 const seedWalls=[
  [0,0,W,28],[0,826,W,34],[0,28,28,798],[2212,28,28,798],
  // Culture bay and separate observation mezzanine
- [0,316,950,42],[440,170,348,22],[760,28,28,142],[788,28,1022,152],
+ [0,316,950,42],[440,170,118,22],[642,170,146,22],[760,28,28,142],[788,28,1022,152],
  [0,358,375,468],[375,526,222,30],[375,690,340,35],[670,358,40,87],
  [780,542,162,22],[903,702,164,24],
  // Decompression shaft, double-walled escape duct and east sluice
@@ -216,7 +231,7 @@ let walls=[],mission,save,stageTime=0,cleared=0,clock=0
 const level={
  vents:[[1022,702],[1194,397],[1692,397],[1810,678],[2060,548]],
  crew:[[392,316,'yellow'],[572,170,'yellow'],[690,316,'orange'],[865,316,'red'],
-       [494,526,'white'],[848,542,'orange'],[1232,397,'yellow'],[1530,397,'red'],
+       [494,526,'white'],[848,542,'orange'],[1232,397,'yellow'],[1412,397,'navy','pistol'],[1530,397,'red'],
        [1831,678,'orange'],[1923,331,'white'],[2185,211,'yellow']]
 }
 const room=()=>level
@@ -239,6 +254,7 @@ function geometry(){
  if(!mission.console)walls.push(doorA)
  if(!mission.valve)walls.push(doorB)
  if(!mission.grate)walls.push(grille)
+ for(const pane of windows01)if(!mission[pane.id])walls.push(pane.rect)
 }
 function initCrew([x,y,suit,kind='civil'],i){
  return {x,y:y-17,suit,kind,g:kind!=='civil',safe:0,bruise:0,fear:0,out:0,freeFall:false,threat:0,
@@ -249,14 +265,19 @@ function initCrew([x,y,suit,kind='civil'],i){
 function loadStage(snapshot=null){
  const copy=snapshot?JSON.parse(JSON.stringify(snapshot)):null
  mission={broken:false,console:false,valve:false,grate:false,east:false,log:false,grab:false,drop:false,
-  bayCore:false,shaftCore:false,skill:'',practised:false,dashed:false,moved:false,...copy?.mission}
+  gone:[],bayCore:false,shaftCore:false,skill:'',practised:false,dashed:false,moved:false,...copy?.mission}
  // Old checkpoints may already have progressed past the opening tutorial.
  if(mission.console)mission.moved=true
  if(!skills.includes(mission.skill)||coreCount()!==2)mission.skill=''
  resetDashInput()
  clock=stageTime=copy?.time||0;cleared=copy?.cleared||0
- hero={x:242,y:186,hp:100,dx:1,dy:0,...copy?.hero}
+ hero={x:242,y:186,bio:cl(10+cleared*15,0,100),hp:100,dx:1,dy:0,...copy?.hero}
  if(copy)hero.hp=Math.max(45,hero.hp)
+ if(copy&&!Array.isArray(copy.mission.gone)){
+  // A pre-glass checkpoint can be located in a new partition.
+  for(const pane of windows01)if([hero,...copy.survivors].some(p=>onRect(p,pane.rect,17)))mission[pane.id]=true
+ }
+ resetObjects(copy?.carrying)
  geometry()
  enemies=copy?copy.survivors.map((s,i)=>Object.assign(initCrew([s.x,s.y+17,s.suit,s.kind],i),s)):level.crew.map(initCrew)
  inv=1;shots=[];dust=[];cd=dash=boost=flash=0;arm=null;activity=false
@@ -266,7 +287,7 @@ function loadStage(snapshot=null){
 }
 function checkpoint(label){
  const survivors=enemies.map(({x,y,kind,suit,wound,leg,armHurt,freeFall,out})=>({x,y,kind,suit,wound,leg,armHurt,freeFall,out}))
- save=JSON.parse(JSON.stringify({mission,hero,survivors,time:clock,cleared}))
+ save=JSON.parse(JSON.stringify({mission,hero,survivors,time:clock,cleared,carrying:carried?.id}))
  const persisted=writeValue(marker,save)
  notice(label+(persisted?T('   ·   Đã lưu','   ·   Saved'):T('   ·   Lưu tạm','   ·   Session only')),2.25)
 }
@@ -290,11 +311,13 @@ function nearby(){
   if(item.id==='grate'&&Math.abs(hero.y-545)>36)continue
   if(item.id==='grate'||clear(hero,item))return item.id
  }
- return ''
+ return nearestPane()?.id||''
 }
 function use(id){
  if(!id||mission[id]||ending)return
  if(id==='tank'){breach();return}
+ const pane=windows01.find(q=>q.id===id)
+ if(pane){if(nearby()===id)breakPane(pane);return}
  const s=interactables.find(q=>q.id===id)
  if(!s||nearby()!==id)return
  mission[id]=true;mission.moved=true
@@ -326,7 +349,7 @@ function objective(){
   case 2:return T('Mở khóa A-01 ở tầng quan sát','Unlock A-01 in Observation')
   case 3:return T('Xả áp B-02 hoặc phá lưới ống gió','Vent B-02 or break the grate')
   case 4:return mission.valve?T('Qua cửa B-02 đã mở','Go through B-02'):T('Bò ra khỏi ống thông gió','Crawl out of the vent')
-  case 5:return T('Thoát qua cửa LAB 02','Go through the LAB 02 door')
+  case 5:return !mission.labGlass&&hero.x<2010?T('Phá kính trước cửa LAB 02','Break the glass at LAB 02'):T('Thoát qua cửa LAB 02','Go through the LAB 02 door')
  }
 }
 function interact(dt){
@@ -462,10 +485,27 @@ function ambience(dt){
 // Six mobile ribs each carry two independent walking claws. The longer grip strands in
 // motion.js pull against distant surfaces, even when none of the short legs can reach.
 let segments=[],claws=[],ichor=[],wetness=0,dripIn=0,poseTime=0
-const bodyScale=()=>cl(mass,.79,1.22)*(1-.30*slim)+Math.max(0,fed)*.16
+// Biomass comes from meals, independently of the HP cap and temporary healing.
+const massTarget=p=>.22+.012*p.bio
+const bodyScale=()=>mass*(1-.23*slim)+Math.max(0,fed)*.095
+const hitRadius=()=>cl(15*mass,5.5,21)
+const crawlRadius=()=>cl(15*mass,6,14)
+let bioFlash=0,bioDelta=0
+function changeBiomass(p,amount){
+ const old=p.bio
+ p.bio=cl(old+amount,0,100)
+ if(p.bio===old)return
+ bioDelta=(bioFlash>.32&&Math.sign(bioDelta)===Math.sign(amount)?bioDelta:0)+p.bio-old
+ bioFlash=1.05
+}
+function wound(p,amount){
+ const lost=Math.min(amount,p.hp)
+ p.hp=Math.max(0,p.hp-lost)
+ changeBiomass(p,-Math.ceil(lost))
+}
 const TAU=2*Math.PI
 function resetAnatomy(p){
- poseTime=0;wetness=0;dripIn=.42;ichor=[]
+ poseTime=0;wetness=0;dripIn=.42;bioFlash=bioDelta=0;ichor=[]
  let a=Math.atan2(p.dy,p.dx)+Math.PI
  segments=Array.from({length:7},(_,i)=>({x:p.x,y:p.y,angle:a,phase:i*.88}))
  claws=Array.from({length:12},(_,i)=>({
@@ -702,8 +742,10 @@ function mantle(p,size){
 }
 function incubate(p){
  // Fold the legs around the submerged body. Glass bounds only apply before escape.
- const y=p.y-9+4*sin(t*1.8)
+ const y=p.y-9*mass+4*sin(t*1.8)
  c.save();c.beginPath();c.rect(168,91,145,190);c.clip()
+ glow(p.x,y,35,'#acff3a36')
+ c.translate(p.x,y);c.scale(mass,mass);c.translate(-p.x,-y)
  const spine=Array.from({length:7},(_,i)=>({x:p.x+sin(t*2-.38*i)*i*1.6,y:y+i*5.4,angle:Math.PI/2+cos(t*2-.38*i)*.19}))
  for(let i=0;i<18;i++){
   let s=i%2?1:-1,j=i>>1,a=Math.PI/2+s*(2.91-.37*j+.19*sin(i+t*1.5))
@@ -715,7 +757,7 @@ function incubate(p){
   const tip={x:k.x+s*(12+sin(phase)*7),y:k.y+18+cos(phase)*5}
   drawClaw(z,k,tip,s,s>0,1.11,false)
  }
- drawThorax(spine,1.23);mantle({x:p.x,y,dy:0},1.37)
+ drawThorax(spine,1);mantle({x:p.x,y,dy:0},1)
  c.restore()
 }
 
@@ -750,7 +792,7 @@ function closest(p){
  }return point
 }
 function resetBody(){
- blood=[];bloodDistance=0;slim=fed=0;mass=.52+.0047*hero.hp;vx=vy=chew=impact=cycle=0;hand=lock=mousePos=null;queued=wasMoving=awake=false
+ blood=[];bloodDistance=0;slim=fed=0;mass=massTarget(hero);vx=vy=chew=impact=cycle=0;hand=lock=mousePos=null;queued=wasMoving=awake=false
  camX=cl(hero.x-320,0,W-640);camY=cl(hero.y-180,0,B-360)
  resetAnatomy(hero)
  feet=Array.from({length:8},(_,i)=>({i,x:hero.x,y:hero.y,age:0,mode:'free',cool:i*.026,sign:i%2?1:-1}))
@@ -765,7 +807,7 @@ function plant(f,p,m){
  // At rest, use opposing surfaces instead of converging on the same small patch of floor.
  const spread=[.31,-.39,1.02,-.99,2.43,-2.59,1.54,-1.57]
  let a=m?Math.atan2(p.dy,p.dx):search.a+spread[f.i], best=Infinity,goal
- let len=[161,124,92,76,57,44,108,139][f.i]+9*sin(clock*8+f.i)
+ let len=([161,124,92,76,57,44,108,139][f.i]+9*sin(clock*8+f.i))*cl(.52+.48*mass,.63,1.16)
  let side=f.sign
  for(let k=0;k<=(m?30:18);k++){
   let da=m?side*(k%2?1:-1)*Math.ceil(k/2)*.103:side*.086*(k%2?1:-1)*Math.ceil(k/2)
@@ -789,7 +831,8 @@ function guide(p){
  let horizontal=Math.abs(p.dx)>.93,vertical=Math.abs(p.dy)>.93
  if(!horizontal&&!vertical)return
  let sign=Math.sign(horizontal?p.dx:p.dy),run=horizontal?p.x:p.y,lateral=horizontal?p.y:p.x
- let check=(a,b)=>horizontal?solid(a,b,14.05):solid(b,a,14.05)
+ const pad=crawlRadius()+.05
+ let check=(a,b)=>horizontal?solid(a,b,pad):solid(b,a,pad)
  if(!check(run+sign*32,lateral)&&!check(run+sign*12,lateral))return
  for(let r=3;r<=39;r+=3)for(let k of [-1,1]){
   let z=lateral+r*k
@@ -833,28 +876,41 @@ function crawl(p,m,dt){
  // Anchored limbs shorten and pull. Bracing against a nearby face cancels most lateral slip.
  let cross=fy*p.dx-fx*p.dy
  let traction=Math.min(1,Math.sqrt(power*1.8)),pulse=.97+.11*sin(cycle*1.9)
- let speed=(go?564:230)*m*traction*pulse
+ // A dash gives an initial impulse even while the first grips are still extending.
+ let speed=(go?564:230)*m*(go?Math.max(.86,traction):traction)*pulse
  let perp=cl(cross/(power+.15),-.85,.85)*(near.d<42?.06:.14)
  let k=1-Math.exp(-dt*(go?45:!moving?33:power?22:7))
  let tx=(p.dx-p.dy*perp)*speed,ty=(p.dy+p.dx*perp)*speed
- if(!moving&&held&&near.d>24&&near.d<60){
-  let settle=Math.min(48,(near.d-24)*4);tx=cos(near.a)*settle;ty=sin(near.a)*settle
+ const restDistance=Math.min(24,Math.max(8,24*mass))
+ if(!moving&&held&&near.d>restDistance&&near.d<60){
+  let settle=Math.min(48,(near.d-restDistance)*4);tx=cos(near.a)*settle;ty=sin(near.a)*settle
  }
  vx+=(tx-vx)*k;vy+=(ty-vy)*k
  if(!held&&!moving)vy+=dt*300
+ // A meal against a wall pushes the soft core out, without trapping it on a corner.
+ const radius=crawlRadius()
+ if(near.d<radius){
+  for(let pass=0;pass<3;pass++){
+   const face=closest(p)
+   if(face.d>=radius)break
+   const gap=radius-face.d+.01
+   p.x-=cos(face.a)*gap;p.y-=sin(face.a)*gap
+  }
+ }
  let n=Math.max(1,Math.ceil(H(vx,vy)*dt/2))
  for(let i=0;i<n;i++){
   let x=p.x+vx*dt/n,y=p.y+vy*dt/n
-  if(!solid(x,p.y,14))p.x=x;else vx=0
-  if(!solid(p.x,y,14))p.y=y;else vy=0
+  if(!solid(x,p.y,radius))p.x=x;else vx=0
+  if(!solid(p.x,y,radius))p.y=y;else vy=0
  }
+ climbCrates(p,radius)
  wasMoving=moving;cycle+=H(vx,vy)*dt*.037
  // A narrow passage shifts the bulk along the spine and squeezes the mantle.
  let across=cast(p,Math.PI/2,105).d+cast(p,-Math.PI/2,105).d
  let along=cast(p,0,105).d+cast(p,Math.PI,105).d
  let squeeze=cl((88-Math.min(across,along))/40,0,1)
  slim+=(squeeze-slim)*(1-Math.exp(-dt*24))
- fed-=dt;mass+=(.52+.0047*p.hp-mass)*(1-Math.exp(-dt*11))
+ fed-=dt;bioFlash-=dt;mass+=(massTarget(p)-mass)*(1-Math.exp(-dt*10))
  stepAnatomy(p,dt)
  let follow=1-Math.exp(-dt*8)
  camX+=(cl(p.x-320+vx*.15,0,W-640)-camX)*follow;camY+=(cl(p.y-180+vy*.13,0,B-360)-camY)*follow
@@ -914,17 +970,18 @@ function strand(p,f,attack=false){
   if(j!==n&&solid(x,y,1)){x=X;y=Y}
   pts[j]={x,y}
  }
- ribbon(pts,attack?7.4:4.45-i*.26,attack?2.85:i<2?1.19:.67,'#250817',attack?'#ff5944':i%2?'#941222':'#ce172f',attack?'#ffdf8c':i%2?'#dd4049':'#ff6663')
- if(!attack){
+ const width=cl(mass,.34,1.25)
+ ribbon(pts,(attack?7.4:4.45-i*.26)*width,(attack?2.85:i<2?1.19:.67)*width,'#250817',attack?'#ff5944':i%2?'#941222':'#ce172f',attack?'#ffdf8c':i%2?'#dd4049':'#ff6663')
+ if(!attack&&mass>.54){
   for(let j=2;j<16;j+=3){let z=pts[j];disk(z.x,z.y,1.54-.053*j,'#6d0619');box(z.x-1,z.y-1,1.6,1,'#fa796d')}
  }
  if(attack||f.mode=='hold'){
   let x=f.x,y=f.y
   for(let k of [-1,1]){
-   let r=attack?9:3
+   let r=(attack?9:3)*width
    line(x,y,x-dx*r*.26-dy*k*r,y-dy*r*.26+dx*k*r,attack?2.6:1.5,attack?'#ffe5a6':'#ff7b65')
   }
-  disk(x,y,attack?3:1.5,attack?'#ffb25a':'#ff9980')
+  disk(x,y,(attack?3:1.5)*width,attack?'#ffb25a':'#ff9980')
  }
  if(attack)for(let j=2;j<n;j+=2)disk(pts[j].x,pts[j].y,1.15,mission.skill==='reach'?mint:'#ffd894')
 }
@@ -935,20 +992,25 @@ function body(p){
  c.beginPath();c.rect(p.x-330,p.y-330,660,660)
  for(const [x,y,w,h] of walls)if(x<p.x+321&&x+w>p.x-321&&y<p.y+321&&y+h>p.y-321)c.rect(x,y,w,h)
  c.clip('evenodd')
- for(let f of feet)strand(p,f)
+ // A hatchling keeps most feelers folded and extends more to climb.
+ for(let f of feet){
+  if(f.i>=Math.min(8,Math.floor(mass*7)+(wasMoving?3:1))&&dist(p,f)>68*mass)continue
+  strand(p,f)
+ }
  drawSensorFans(segments,size,false)
  drawWalkingLegs(size,false)
  drawThorax(segments,size)
  drawSensorFans(segments,size,true)
  drawWalkingLegs(size,true)
  if(arm)strand(p,arm,true)
+ if(carried)strand(p,carried,true)
  if(lock)for(let i=-1;i<=1;i++)line(lock.x-7,lock.y+i*5+2,lock.x+7,lock.y+i*5-2,2.4,'#ff6e56')
  if(inv>0&&flash>0)c.globalAlpha=.63
  mantle(p,size)
  c.restore()
  drawDrops()
  let target=aimPoint(hand||mousePos)
- if(target&&state=='play'){
+ if(target&&state=='play'&&!carried){
   let a=Math.atan2(target.y-p.y,target.x-p.x),end=cast(p,a,Math.min(gripRange(),dist(p,target)))
   let x=end.x,y=end.y
   for(let i=0;i<4;i++){let b=i*1.57;line(x+cos(b)*5,y+sin(b)*5,x+cos(b)*9,y+sin(b)*9,1.3,lock?gold:'#ffb7a1')}
@@ -1035,6 +1097,7 @@ function eat(q){
  if(i<0)return
  panicAround(q,250);enemies.splice(i,1);meals.push({q,x:q.x,y:q.y,life:.24});cleared++
  splashMantle(1)
+ changeBiomass(hero,15)
  hero.hp=Math.min(150,hero.hp+25);fed=.56;chew=.13;impact=.055
  tone(146,32,.18,.085,'sawtooth');tone(220,66,.12,.05)
  burst(q,'#cf2147',10)
@@ -1049,13 +1112,13 @@ function contactMeal(p){
  for(let q of enemies.slice()){
   if(q.justDropped&&dist(p,q)>39)q.justDropped=false
   if(q.justDropped||q===lock||q.safe>0||q===arm?.q&&arm.phase==='out')continue
-  let radius=cl(9+mass*12,16,25)
+  let radius=hitRadius()+6
   if(Math.abs(p.x-q.x)>radius||Math.abs(p.y-q.y)>radius+7||!clear(p,q))continue
   if(H(p.x-q.x,Math.max(0,Math.abs(p.y-q.y)-7))>radius)continue
   if(guarded(q,p)){
    block(q)
    for(let i=0;i<8&&Math.abs(p.x-q.x)<25;i++){
-    if(solid(p.x+q.face,p.y,14))break
+    if(solid(p.x+q.face,p.y,crawlRadius()))break
     p.x+=q.face
    }
    if(vx*q.face<0)vx=0
@@ -1065,7 +1128,7 @@ function contactMeal(p){
 function hurt(n,kind){
  if(inv>0||hero.hp<=0)return
  splashMantle(.66)
- hero.hp=Math.max(0,hero.hp-n);inv=.37;flash=.145;impact=.065
+ wound(hero,n);inv=.37;flash=.145;impact=.065
  if(kind==='flame'){burn=1.6;scorched=.4}
  if(kind==='arc')slow=.9
  burst(hero,red,12);tone(105,26,.23,.09,'square')
@@ -1087,7 +1150,7 @@ function shoot(q,p){
   let end=cast(start,a,g.range)
   pulses.push({x:start.x,y:start.y,end,life:.16})
   let dx=p.x-start.x,dy=p.y-start.y,f=dx*cos(a)+dy*sin(a)
-  if(f>=0&&f<=end.d&&Math.abs(dx*sin(a)-dy*cos(a))<16)hurt(g.dmg,'arc')
+  if(f>=0&&f<=end.d&&Math.abs(dx*sin(a)-dy*cos(a))<hitRadius()+1)hurt(g.dmg,'arc')
   if(q.kind==='shield')q.shieldOff=1.34
   vfx(2,end.x,end.y,a,.43);tone(1070,58,.26,.05,'sawtooth')
   return
@@ -1107,13 +1170,13 @@ function simulateHazards(p,dt){
  pulses=pulses.filter(z=>(z.life-=dt)>0)
  meals=meals.filter(z=>(z.life-=dt)>0)
  slow-=dt;burn-=dt;alarm-=dt
- if(burn>0&&(scorched-=dt)<=0){scorched=.4;p.hp=Math.max(0,p.hp-2);flash=.06}
- for(let [x,y] of room().vents||[])if(ventPhase(x)<.86&&Math.abs(p.x-x)<22&&p.y<y&&p.y>y-105)hurt(9,'steam')
+ if(burn>0&&(scorched-=dt)<=0){scorched=.4;wound(p,2);flash=.06}
+ for(let [x,y] of room().vents||[])if(ventPhase(x)<.86&&Math.abs(p.x-x)<10+hitRadius()&&p.y<y&&p.y>y-92-hitRadius())hurt(9,'steam')
  shots=shots.filter(q=>{
   let g=guns[q.kind],s=g.speed*dt,tip=cast(q,q.a,s),fire=q.kind==='flame'
   q.x=tip.x;q.y=tip.y;q.travel+=tip.d
   if(tip.wall){if(!fire)vfx(0,q.x,q.y,q.a,q.kind==='scatter'?.42:.64);return false}
-  if(dist(p,q)<(fire?20:15)&&clear(p,q)){hurt(g.dmg,q.kind);return false}
+  if(dist(p,q)<hitRadius()+(fire?5:1)&&clear(p,q)){hurt(g.dmg,q.kind);return false}
   return q.travel<q.max
  })
 }
@@ -1230,6 +1293,7 @@ function prone(q){
 }
 
 function hunt(p,dt){
+ if(carried)return
  if(!hand&&!keys.Space)gripUsed=false
  if(gripUsed)return
  let request=hand||queued,a=direction(request),range=gripRange()
@@ -1263,12 +1327,13 @@ function hunt(p,dt){
  if(h.phase==='hold'&&!holding){releasePrey(h);tone(109,48,.1,.036)}
  if(lock&&(!clear(p,lock)||dist(p,lock)>range+48))releasePrey(h)
  if(lock&&h.phase=='hold'){
-  let q=lock,b=aimPoint()||{x:p.x+h.rx,y:p.y+h.ry},d=dist(p,b),angle=Math.atan2(b.y-p.y,b.x-p.x)
+  const aimed=aimPoint(),reel=!aimed&&!hand?.mouse&&h.age>.58
+  let q=lock,b=aimed||(reel?p:{x:p.x+h.rx,y:p.y+h.ry}),d=dist(p,b),angle=Math.atan2(b.y-p.y,b.x-p.x)
   let dest=cast(p,angle,Math.min(range,d),1),k=1-Math.exp(-dt*21)
   q.vx+=(cl((dest.x-q.x)*16,-745,745)-q.vx)*k
   q.vy+=(cl((dest.y-q.y)*16,-745,745)-q.vy)*k
   movePrey(q,dt)
-  if(aimPoint()&&d<24&&dist(p,q)<25&&clear(p,q)&&h.age>.13){
+  if((aimed||reel)&&d<24&&dist(p,q)<25&&clear(p,q)&&h.age>.13){
    eat(q);lock=arm=null;cd=.32;queued=false;gripUsed=true;return
   }
  }
@@ -1509,6 +1574,353 @@ function hazmat(q,swallow){
 
 </script>
 <script>
+// The observation floor and two doors are real solids until they shatter.
+const windows01=[
+ {id:'bayGlass',x:550,y:254,rect:[545,192,10,124]},
+ {id:'floorGlass',x:600,y:181,rect:[558,170,84,22]},
+ {id:'labGlass',x:2015,y:120,rect:[2010,28,10,183]}
+]
+const onRect=(p,[x,y,w,h],pad=0)=>p.x+pad>=x&&p.x-pad<=x+w&&p.y+pad>=y&&p.y-pad<=y+h
+function paneDistance(p,pane){
+ const [x,y,w,h]=pane.rect,dx=cl(p.x,x,x+w)-p.x,dy=cl(p.y,y,y+h)-p.y,d=H(dx,dy)
+ return d>52||cast(p,Math.atan2(dy,dx),Math.max(0,d-.5)).wall?Infinity:d
+}
+function nearestPane(){
+ let best=Infinity,choice
+ for(const a of windows01)if(!mission[a.id]){
+  const d=paneDistance(hero,a)
+  if(d<best){choice=a;best=d}
+ }
+ return choice
+}
+const propTypes={
+ desk:{w:48,h:38,r:12,speed:526,color:'#75e4df'},
+ chair:{w:22,h:30,r:8,speed:635,color:'#ff9d4b'},
+ crate:{w:32,h:31,r:11,speed:574,color:'#ffc76b'}
+}
+// The origin is the middle of the footprint on its supporting floor.
+const furniture=[
+ ['crate',64,316],['desk',123,316],['chair',162,316],
+ ['chair',334,316],['desk',384,316],['crate',505,316],
+ ['desk',495,170],['chair',534,170],['crate',723,170],
+ ['desk',615,316],['chair',655,316],['crate',713,316],
+ ['desk',833,316],['chair',875,316],['crate',920,316],
+ ['desk',517,526],['chair',559,526],['crate',419,690],
+ ['crate',804,542],['chair',847,542],['crate',950,702],
+ ['crate',453,826],['crate',492,826],['desk',567,826],['chair',608,826],
+ ['crate',1157,397],['chair',1285,397],['desk',1343,397],
+ ['crate',1518,397],['crate',1760,678],['chair',1866,678],
+ ['desk',1910,331],['chair',1947,331],['crate',1892,450],
+ ['crate',2086,548],['desk',2150,548],['chair',2188,548],
+ ['crate',1962,211],['desk',2170,211]
+]
+let props=[],flying=[],chips=[],carried=null,aimThrow=false,propPointer=null
+const throwGravity=530
+function resetObjects(heldId){
+ props=[];flying=[];chips=[];carried=propPointer=null;aimThrow=false
+ furniture.forEach(([kind,x,floor],id)=>{
+  if(mission.gone.includes(id))return
+  const spec=propTypes[kind],p={id,kind,...spec,x,y:floor-spec.h/2,a:0}
+  if(id===heldId){
+   carried=p;p.x=hero.x;p.y=hero.y;p.lift=0
+  }else props.push(p)
+ })
+}
+function scatterPieces(p,glass=false){
+ const palette=glass?['#a7eefd','#4baec4','#faffff','#7fdcf1']:['#688593','#283e50',p.color,'#d2eef5']
+ const w=glass?p.rect[2]:p.w,h=glass?p.rect[3]:p.h
+ const n=glass?34:16
+ for(let i=0;i<n;i++){
+  if(chips.length>100)chips.shift()
+  chips.push({x:p.x+(R()-.5)*w,y:p.y+(R()-.5)*h,vx:(R()-.5)*254+(p.vx||0)*.15,
+   vy:-R()*195-5,a:R()*6,spin:R()*24-12,l:.6+R()*.8,col:palette[i%4],r:2+R()*(glass?4:6),glass})
+ }
+ impact=Math.max(impact,glass?.14:.08)
+ noise(.24,.11,glass?3450:960)
+ sfx(glass?1750:165,glass?890:46,.24,.053,'triangle')
+ if(glass)for(let j=0;j<4;j++)sfx(1840+R()*2200,780+R()*900,.23,.022,'sine',j*.042)
+}
+function breakPane(pane){
+ if(mission[pane.id])return
+ mission[pane.id]=true
+ geometry()
+ // Release any grips that were pulling on a surface that no longer exists.
+ for(const f of feet)if(f.goal&&onRect(f.goal,pane.rect,1)){f.mode='free';f.cool=0;f.goal=null}
+ for(const k of claws)if(k.hold&&onRect(k.hold,pane.rect,1))k.hold=null
+ scatterPieces(pane,true);panicAround(pane,194)
+}
+function removeProp(p){
+ const i=props.indexOf(p)
+ if(i>=0)props.splice(i,1)
+ if(!mission.gone.includes(p.id))mission.gone.push(p.id)
+}
+function smash(p){
+ removeProp(p);scatterPieces(p);panicAround(p,156)
+ burst(p,p.color,6)
+}
+function canLift(p){
+ return !carried&&!arm&&!lock&&mission.broken&&dist(hero,p)<=gripRange()&&clear(hero,p)
+}
+function propInReach(pointer=null){
+ let best=Infinity,pick=null
+ for(const p of props){
+  if(!canLift(p))continue
+  if(pointer&&(Math.abs(p.x-pointer.x)>p.w/2+5||Math.abs(p.y-pointer.y)>p.h/2+5))continue
+  const score=dist(pointer||hero,p)
+  if(score<best){pick=p;best=score}
+ }
+ return pick
+}
+function carryPoint(p){
+ const side=hero.dx<0?-1:1,offset=35+hitRadius()
+ // Pick a clear hold point beside the player, including when crawling on the ceiling.
+ for(const [dx,dy] of [[-.57,-.91],[.55,-.91],[-1,0],[1,0],[-.65,.91],[.62,.91]]){
+  const q={x:hero.x+side*dx*offset,y:hero.y+dy*offset}
+  if(!solid(q.x,q.y,p.r+2)&&clear(hero,q))return q
+ }
+ return {x:hero.x,y:hero.y}
+}
+function takeProp(p){
+ if(!p||!props.includes(p)||!canLift(p))return
+ props.splice(props.indexOf(p),1)
+ carried=p;p.lift=0;p.phase='reel';aimThrow=false;queued=false;hand=null
+ mission.lifted=true
+ tone(123,346,.18,.05,'triangle')
+}
+function launch(p,aim,q=null){
+ let dx=aim.x-p.x,dy=aim.y-p.y
+ const time=cl(H(dx,dy)/p.speed,.055,.7)
+ if(q&&q.mode==='flee'&&q.out<=0&&!q.leg){
+  // Do not lead a runner past the wall they are backed up against.
+  const lead=cast(q,q.face>0?0:Math.PI,Math.min(30,time*66),8)
+  dx+=lead.x-q.x
+ }
+ // A high arc may hit the ceiling. Try a flatter throw before passing on a target.
+ for(const duration of [time,time*.75]){
+  const vx=dx/duration,vy=dy/duration-throwGravity*duration*.5
+  if(q){
+   let obstructed=false
+   const samples=Math.ceil(H(dx,dy)/6)
+   for(let k=1;k<samples;k++){
+    const dt=duration*k/samples
+    if(solid(p.x+vx*dt,p.y+vy*dt+.5*throwGravity*dt*dt,p.r)){obstructed=true;break}
+   }
+   if(obstructed)continue
+  }
+  return {vx,vy,target:q}
+ }
+ return null
+}
+function throwSolution(p,target=null){
+ let v=null,best=target?33:340
+ for(const person of enemies){
+  const score=dist(target||hero,person)
+  if(score>=best||dist(p,person)>405||!clear(hero,person)||!clear(p,person))continue
+  const candidate=launch(p,person,person)
+  if(candidate){v=candidate;best=score}
+ }
+ return v||launch(p,target||{x:hero.x+hero.dx*245,y:hero.y+hero.dy*245})
+}
+function throwProp(target=null){
+ const p=carried
+ if(!p)return
+ if(p.lift<.12||!clear(hero,p)||solid(p.x,p.y,p.r))Object.assign(p,carryPoint(p))
+ const v=throwSolution(p,target)
+ Object.assign(p,{vx:v.vx,vy:v.vy,spin:(v.vx<0?-1:1)*(p.kind==='desk'?7:12),life:1.65})
+ carried=null;aimThrow=false;mission.thrown=true
+ flying.push(p);removeProp(p)
+ tone(278,51,.2,.056,'triangle');noise(.13,.05,750)
+}
+function handleCarry(){
+ if(state!=='play'||!mission.broken||ending>0)return
+ if(carried)throwProp()
+ else takeProp(propInReach())
+}
+function throwHit(p,dt){
+ const steps=Math.max(1,Math.ceil(H(p.vx,p.vy)*dt/3)),step=dt/steps
+ for(let i=0;i<steps;i++){
+  p.x+=p.vx*step;p.y+=p.vy*step+.5*throwGravity*step*step;p.vy+=throwGravity*step;p.a+=p.spin*step
+  for(const a of windows01)if(!mission[a.id]&&onRect(p,a.rect,p.r)){
+   breakPane(a);p.vx*=.89;p.vy*=.89
+  }
+  if(solid(p.x,p.y,p.r))return true
+  for(const q of enemies){
+   if(q===lock||!clear(p,q)||H(p.x-q.x,Math.max(0,Math.abs(p.y-q.y)-9))>p.r+7)continue
+   if(arm?.q===q){arm=null;queued=false}
+   q.vx=cl(p.vx*.57,-330,330);q.vy=Math.min(-133,p.vy*.5-83)
+   q.freeFall=true;q.stun=.65;q.out=Math.max(q.out,2.65);q.wound=true
+   q.burst=q.warn=0;q.alert=false;q.fear=5;q.threat=hero.x
+   scream(q,true);panicAround(q);vfx(1,q.x,q.y,Math.atan2(p.vy,p.vx),.48)
+   mission.hits=(mission.hits||0)+1
+   return true
+  }
+  for(const other of props){
+   if(Math.abs(other.x-p.x)<other.w*.5+p.r&&Math.abs(other.y-p.y)<other.h*.5+p.r&&clear(p,other)){
+    smash(other);break
+   }
+  }
+ }
+ return (p.life-=dt)<=0
+}
+// Crates support the core with a soft climb up either edge. Only the creature
+// uses this contour, so the crew and the throwing arm keep their lines of sight.
+function climbCrates(p,radius){
+ if(boost>0)return
+ for(const box of props){
+  if(box.kind!=='crate')continue
+  const edge=Math.abs(p.x-box.x)-box.w/2
+  if(edge>=23||p.y>box.y+box.h/2||p.y<=box.y-box.h/2-radius)continue
+  const y=box.y+box.h/2-radius-box.h*(1-Math.max(0,edge)/23)
+  if(p.y<=y||!clear(p,box)||solid(p.x,y,radius))continue
+  p.y=y;vy=Math.min(0,vy)
+ }
+}
+function updateObjects(dt){
+ if(boost>0){
+  const radius=hitRadius()+5
+  for(const a of windows01)if(!mission[a.id]&&onRect(hero,a.rect,radius)&&paneDistance(hero,a)<=radius)breakPane(a)
+  for(let i=props.length-1;i>=0;i--){
+   const p=props[i]
+   if(Math.abs(p.x-hero.x)<radius+p.w/2&&Math.abs(p.y-hero.y)<radius+p.h/2&&clear(hero,p))smash(p)
+  }
+ }
+ if(carried){
+  const p=carried,dest=carryPoint(p)
+  p.lift+=dt
+  if(!clear(hero,p)||!clear(p,dest))Object.assign(p,dest)
+  else stepTo(p,dest,dt*1170)
+  p.a+=((-.26*hero.dx+.1*sin(t*5))-p.a)*(1-Math.exp(-dt*19))
+ }
+ for(let i=flying.length-1;i>=0;i--)if(throwHit(flying[i],dt)){
+  smash(flying[i]);flying.splice(i,1)
+ }
+ for(let i=chips.length-1;i>=0;i--){
+  const z=chips[i]
+  if((z.l-=dt)<=0){chips.splice(i,1);continue}
+  z.vy+=dt*487;z.a+=z.spin*dt
+  const x=z.x+dt*z.vx,y=z.y+dt*z.vy
+  if(!solid(x,z.y))z.x=x;else z.vx*=-.4
+  if(!solid(z.x,y))z.y=y;else{z.vy*=-.23;z.vx*=.72;z.spin*=.55}
+ }
+}
+
+// Live pixel-art equipment replaces the old desks painted into the backdrop.
+function drawProp(p,selected=false){
+ c.save();c.translate(Math.round(p.x),Math.round(p.y));c.rotate(p.a)
+ const x=-p.w/2,y=-p.h/2,b=p.h/2
+ if(p.kind==='desk'){
+  for(const side of [-21,15]){
+   box(side,-1,6,20,'#020a13');box(side+1,2,4,15,'#254452');box(side+1,2,1,15,'#73989a')
+  }
+  box(-23,1,46,7,'#172b35');box(-22,3,22,3,'#040f1c')
+  box(3,2,15,12,'#274047');box(5,3,12,4,'#0d192a');box(5,8,12,4,'#0d192a')
+  box(9,3,4,1,'#6a888a');box(9,8,4,1,'#6a888a')
+  box(-11,-11,5,10,'#3e5566')
+  box(-21,-19,26,15,ink);box(-20,-18,24,12,'#47747b');box(-19,-17,22,10,'#072e3d')
+  for(let k=0;k<4;k++)box(-17,-16+k*2,4+(k*11)%10,1,k%2?mint:'#3c9594')
+  box(-1,-10,2,2,mint);box(-24,-3,48,6,'#08121a');box(-24,-3,48,2,'#80a9a5')
+  box(-18,0,9,1,p.color);box(9,-9,8,6,'#182e3b');box(10,-9,6,1,'#b4d3ce')
+  box(19,-5,4,2,'#db7026')
+ }else if(p.kind==='chair'){
+  box(-10,-14,9,18,ink);box(-9,-13,7,13,'#6b3524');box(-8,-13,5,10,'#b86738')
+  box(-9,-14,6,2,'#f2be65');box(-9,-8,5,1,'#603623')
+  box(-6,-1,16,6,'#0a1220');box(-5,-1,14,3,'#cd6937');box(-3,-1,12,1,'#ffca76')
+  box(6,-5,2,5,'#729199');box(1,-6,9,2,'#243d4c');box(0,4,3,7,'#536b78')
+  box(-8,10,19,2,'#365261');box(-8,12,4,3,'#050b15');box(6,12,4,3,'#050b15')
+ }else{
+  box(x,y,32,31,'#020a13');box(x+1,y+1,30,29,'#57626a')
+  box(x+3,y+4,26,23,'#1b2c3a');box(x+5,y+6,22,19,'#101f2a')
+  for(const j of [-1,1])line(-10,j*9,10,-j*9,2.5,'#334952')
+  box(x+1,y+1,30,2,'#b49c6e');stripes(x+3,y+2,26,4);box(x+6,y+24,20,3,'#994e27')
+  for(const j of [-13,11]){box(j,y+4,2,24,'#8e7350');bolt(j,10)}
+  box(-6,-4,12,8,'#071321');box(-4,-2,8,4,'#e9a34f');box(-2,-2,2,4,ink)
+ }
+ if(selected){
+  const l=p.w/2+3,k=p.h/2+3
+  for(const u of [-1,1])for(const v of [-1,1]){
+   box(u*l-(u>0?6:0),v*k,7,1.5,gold)
+   box(u*l,v*k-(v>0?5:0),1.5,6,gold)
+  }
+ }
+ c.restore()
+}
+function paintPane(pane){
+ const [x,y,w,h]=pane.rect,vertical=h>w,L=vertical?h:w
+ c.save();c.translate(x+w/2,y+h/2)
+ if(!vertical)c.rotate(Math.PI/2)
+ const top=-L/2
+ for(const s of [-1,1]){
+  box(-8,s*(L/2-4)-4,16,8,'#040c19')
+  box(-7,s*(L/2-4)-3,14,5,'#416977');box(-5,s*(L/2-4)-2,10,2,'#8cdaed')
+ }
+ if(!mission[pane.id]){
+  const a=vertical?5:8
+  box(-a,top+7,a*2,L-14,'#419cabaa')
+  box(-a,top+7,1,L-14,'#b2ffff');box(a-1,top+7,1,L-14,'#77cedd')
+  box(-a+2,top+7,2,L-14,'#87f8ff59')
+  for(let i=top+13;i<L/2-9;i+=27){
+   poly([-a,i,-a,i+8,a,i-1,a,i-9],'#a7fff882')
+   line(-a,i+11,a,i+2,1,'#d7fffabb')
+  }
+  for(const s of [-1,1]){
+   line(0,-8,s*4,1,1,'#e0fcff');line(s*4,1,-s*2,8,1,'#cdffff')
+   line(-s*2,8,s*3,17,1,'#beefff')
+  }
+  glow(0,0,32,'#53f7ff46')
+ }else{
+  for(const s of [-1,1])for(let j=-4;j<5;j+=3)poly([j,s*(L/2-6),j+2,s*(L/2-8),j+1,s*(L/2-9-(j+5)%5)],'#adfaff')
+ }
+ c.restore()
+}
+function drawRoomObjects(X,Y){
+ for(const pane of windows01)if(Math.abs(pane.x-X-320)<385&&Math.abs(pane.y-Y-180)<280)paintPane(pane)
+ const focus=!mission.broken||carried?null:propInReach(aimThrow&&mousePos?aimPoint(mousePos):null)||propInReach()
+ for(const p of props){
+  if(p.x<X-25||p.x>X+665||p.y<Y-22||p.y>Y+382)continue
+  oval(p.x,p.y+p.h/2-1,p.w*.58,2.6,0,'#020812ba')
+  drawProp(p,p===focus)
+ }
+}
+function drawThrown(){
+ for(const p of flying){
+  line(p.x,p.y,p.x-p.vx*.065,p.y-p.vy*.065,4,'#ff964733')
+  line(p.x,p.y,p.x-p.vx*.034,p.y-p.vy*.034,1.5,'#ffb864b2')
+  drawProp(p)
+ }
+ if(carried){
+  const p=carried,{vx,vy,target}=throwSolution(p,aimThrow&&mousePos?aimPoint(mousePos):null)
+  for(let i=1;i<=15;i++){
+   const time=i*.032,x=p.x+vx*time,y=p.y+vy*time+throwGravity*time*time*.5
+   if(solid(x,y,p.r))break
+   if(target&&H(target.x-x,target.y-y)<14)break
+   box(x-1,y-1,2,2,i%2?'#ffd17e':'#bc813d')
+  }
+  if(target){
+   const x=target.x,y=target.y-2
+   for(let k of [-1,1])for(let j of [-1,1]){
+    box(x+14*k-(k>0?6:0),y+j*18,7,1.5,gold);box(x+14*k,y+18*j-(j>0?5:0),1.5,6,gold)
+   }
+  }
+  drawProp(p,true)
+ }
+ for(const z of chips){
+  c.save();c.translate(z.x,z.y);c.rotate(z.a);c.globalAlpha=cl(z.l*4,0,1)
+  if(z.glass)poly([-z.r,0,z.r,-2,0,2],z.col)
+  else{box(-z.r*.5,-1,z.r,3,z.col);box(-z.r*.5,1,z.r,1,ink)}
+  c.restore()
+ }
+}
+function drawBioDelta(p,X,Y){
+ if(bioFlash<=0)return
+ const gain=bioDelta>0,text=(gain?'+':'')+bioDelta+'%',x=cl(p.x-X,30,610)
+ const y=cl(p.y-Y-28-hitRadius()-(1-bioFlash)*24,54,336)
+ c.save();c.globalAlpha=cl(bioFlash*4,0,1)
+ box(x-18,y-10,36,14,'#03101fe6')
+ txt(text,x,y,10,gain?'#bcff89':'#ff7481','center');c.restore()
+}
+
+</script>
+<script>
 const mint='#68ffdc',red='#ff4762',ink='#030c17',gold='#ffbb58'
 function box(x,y,w,h,col){c.fillStyle=col;c.fillRect(Math.floor(x),Math.floor(y),w,h)}
 function disk(x,y,r,col){c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,7);c.fill()}
@@ -1574,13 +1986,6 @@ function monitor(x,y,w=42,h=25,color=mint){
  for(let i=0;i<4;i++){box(x+4,y+7+i*3,w*(.21+.22*Math.abs(cos(x+i))),1,color+'9a')}
  for(let i=0;i<5;i++){let h1=2+Math.abs(sin(y*i+2))*8;box(x+w-14+i*2,y+h-5-h1,1,h1,color)}
  box(x+w-6,y+h+2,3,1,color);glow(x+w/2,y+h/2,w,color+'20')
-}
-function desk(x,y,w,col=mint){
- for(let j of [0,w-9]){box(x+j,y-22,9,22,'#152837');box(x+j,y-21,2,20,'#47606a')}
- box(x,y-25,w,6,'#040b14');box(x,y-25,w,2,'#42707a')
- for(let j=5;j<w-35;j+=48){box(x+j+13,y-34,6,9,'#172b37');monitor(x+j,y-51,36,20,col)}
- box(x+5,y-17,26,17,'#182737')
- for(let i=0;i<3;i++)box(x+7,y-16+i*5,22,4,'#061728')
 }
 function rail(x,y,w){
  for(let i=0;i<=w;i+=32){
@@ -1682,28 +2087,25 @@ function scenic(){
  vessel(69,151,46,148,'#51c9e1')
  vessel(242,70,151,222,'#41ffdf',true)
  stripes(156,300,172,8);box(215,292,54,19,'#05111e');txt('M-01',242,306,13,'#9cfbea','center')
- desk(93,316,49);desk(345,316,62);desk(471,170,115);desk(693,170,47)
- rail(444,170,180);ladder(453,170,146)
+ rail(444,170,110);ladder(453,170,146)
  label(571,82,'OBSERVATION',mint,10);label(385,137,'01',mint,15)
- label(547,256,'A-01   //   GATE',gold)
- desk(595,316,86);rail(760,316,189)
+ label(627,236,'A-01   //   GATE',gold)
+ rail(760,316,189)
  stripes(790,180,153,7);label(896,238,'PRESSURE',gold,12)
  ladder(970,183,520);ladder(1094,391,421)
  for(let j=0;j<5;j++)cable(748+j*20,359,1075+j*10,170,142+j*28,j%2?3:5,'#020b16')
  for(let j=0;j<4;j++){cable(531+j*15,360,710,360,103+j*15,3,ink);pipe(533+j*11,458,68,8)}
- desk(492,526,62,'#b7baff');label(468,424,'ARCHIVE', '#b7baff')
+ label(468,424,'ARCHIVE', '#b7baff')
  ladder(730,364,326);ladder(382,520,300)
  for(let j of [532,582,643,704,1091,1437])pipe(j,576,104,14,false,true)
  pipe(379,638,774,16,true,true);rail(791,542,141)
  label(580,598,'B-02  /  PRESSURE',gold)
- label(1295,265,'B-02',gold,18);rail(1158,397,275);desk(1330,397,76)
+ label(1295,265,'B-02',gold,18);rail(1158,397,275)
  label(1235,486,'DUCT  3',mint,9)
  vessel(1564,263,54,121,'#e86759');vessel(1641,255,64,129,'#e86759')
- rail(1772,678,116);rail(2009,548,148);desk(2115,548,64)
- rail(1814,331,145);desk(1883,331,59);ladder(1980,206,343);ladder(1725,389,300)
+ rail(1772,678,116);rail(2009,548,148)
+ rail(1814,331,145);ladder(1980,206,343);ladder(1725,389,300)
  label(1968,126,'RESEARCH',mint);rail(1930,211,117)
- desk(2150,211,47);desk(810,316,54,gold);desk(819,542,58,gold)
- for(let x of [455,526,829,1355,1559,1914]){let y=x<800?783:x<1000?803:x<1600?366:788;box(x,y-22,35,35,'#152b38');box(x+2,y-20,31,31,'#0b1924');stripes(x,y-22,35,4);line(x+2,y+10,x+32,y-14,3,'#244251')}
  for(let [x,y,col] of lamps){
   box(x-24,y-6,48,9,ink);box(x-20,y-4,40,7,'#2a4954');box(x-16,y,32,2,col)
   let g=c.createLinearGradient(x,y,x,y+172);g.addColorStop(0,col+'48');g.addColorStop(1,col+'00')
@@ -1837,13 +2239,15 @@ function foreground(p,X,Y){
 }
 function hud(p){
  box(12,8,123,31,'#010c17ef');box(12,8,2,31,red)
- txt('M-01',21,20,9,'#f4eae9');txt(Math.ceil(p.hp)+' HP',127,20,9,'#e5fbf8','right')
- box(21,25,106,4,'#38202c');box(21,25,106*cl(p.hp/100,0,1),4,'#f74653')
- if(p.hp>100)box(21,25,106*(p.hp-100)/50,4,'#fa9635')
+ txt(T('SINH KHỐI ','MASS ')+p.bio+'%',21,19,8,bioFlash>0&&bioDelta<0?'#ff7b81':'#c1ff85')
+ txt(Math.ceil(p.hp)+' HP',127,19,9,'#e5fbf8','right')
+ box(21,22,106,2,'#253829');box(21,22,Math.round(106*p.bio*.01),2,'#aaf46c')
+ box(21,26,106,4,'#38202c');box(21,26,106*cl(p.hp/100,0,1),4,'#f74653')
+ if(p.hp>100)box(21,26,106*(p.hp-100)/50,4,'#fa9635')
  const count=dashCapacity(),w=count===1?106:51
  for(let i=0;i<count;i++){
   const x=21+i*55,f=cl(count-i-Math.max(0,dash)/recharge,0,1)
-  box(x,32,w,2,'#214343');box(x,32,Math.round(w*f),2,mint)
+  box(x,33,w,2,'#214343');box(x,33,Math.round(w*f),2,mint)
  }
  if(tactile()||stick||Object.keys(touch).length){
   let a=stick||{x:69,y:288},[u,v]=aim||[0,0],f=23/Math.max(23,H(u,v));disk(a.x,a.y,37,'#92e9fd32');disk(a.x+u*f,a.y+v*f,15,'#b2ffff99')
@@ -1892,6 +2296,8 @@ function logo(){
  v.restore()
 }
 const iconDefs={
+ lift:'<path d="M3 15v5h18v-5M5 9l7-6 7 6m-7-6v12"/>',
+ throw:'<path d="m2 18 5-6q6-8 14-2m-1-6 2 7-7 1"/><path d="M3 16h5v5H3z" fill="currentColor"/>',
  quest:'<path d="M12 1 23 12 12 23 1 12Z" fill="currentColor" stroke="none"/><path d="M12 6v8m0 2v2" stroke="#061422" stroke-width="2.6"/>',
  core:'<path d="m12 2 7 10-7 10-7-10zM3 6 1 9v6l2 3M21 6l2 3v6l-2 3"/><path d="m12 7 3 5-3 5-3-5z" fill="currentColor" stroke="none"/>',
  double:'<path d="M3 4h5l6 8-6 8H3l6-8zm9 0h5l6 8-6 8h-5l6-8z" fill="currentColor" stroke="none"/>',
@@ -1934,6 +2340,7 @@ function menu(s){
  $('#home').hidden=!(home||parentMenu==='intro'&&!play&&s!=='log')
  $('#home').inert=!home
  $('#panel').hidden=home||play
+ propPointer=null;aimThrow=false;$('#carry').hidden=true
  $('#act').hidden=$('#tracker').hidden=$('#notice').hidden=true
  navigation()
  if(play){parentMenu='pause';$('#home').hidden=true;document.activeElement?.blur();return}
@@ -1977,15 +2384,18 @@ function menu(s){
    list.append(link)
   }
  }else if(s==='guide'){
-  const rows=tactile()?[[T('Kéo bên trái','Drag on left'),T('Di chuyển','Move')],[T('Nút đỏ','Red pad'),T('Giữ để bắt, rê để kéo','Hold to grab, drag to pull')],['»',T('Lướt nhanh','Dash')],[T('Chạm lời nhắc','Tap prompt'),T('Tương tác gần dấu !','Interact near a !')],[T('Ô kỹ năng','Skill button'),T('Xem nâng cấp','View upgrades')]]:[
+  const rows=tactile()?[[T('Kéo bên trái','Drag on left'),T('Di chuyển','Move')],[T('Nút đỏ','Red pad'),T('Giữ để ăn, rê để kéo mồi','Hold to feed, drag to pull')],['»',T('Lướt phá đồ vật và kính','Smash props and glass')],[T('Nhấc / Ném','Lift / Throw'),T('Chạm đích hoặc ném tự động','Tap to aim or auto-throw')],[T('Chạm lời nhắc','Tap prompt'),T('Tương tác gần dấu !','Interact near a !')],[T('Ô kỹ năng','Skill button'),T('Xem nâng cấp','View upgrades')]]:[
    ['WASD / ↑ ← ↓ →',T('Di chuyển, bám tường và trần','Move, cling to walls and ceilings')],
    [T('Chuột phải','Right mouse'),T('Bò theo con trỏ','Crawl towards cursor')],
-   [T('Chuột trái / Space','Left mouse / Space'),T('Giữ để bắt, buông để thả','Hold to grab, release to drop')],
-   ['Shift',T('Lướt nhanh, phá lưới chắn','Dash, break vent grates')],
+   [T('Chuột trái','Left mouse'),T('Kéo mồi về lõi để ăn','Drag prey to your core to feed')],
+   ['Space',T('Giữ để ăn, buông sớm để thả','Hold to feed, release early to drop')],
+   ['Shift',T('Lướt phá đồ vật, kính và lưới','Dash through props, glass and grates')],
+   ['F',T('Nhấc đồ · Nhấn lại để ném vào NPC','Lift · Press again to throw at crew')],
+   [T('Khi đang cầm đồ','While carrying'),T('Nhấp trái để ném vào điểm ngắm','Left click to throw at cursor') ],
    ['E',T('Tương tác gần dấu !','Interact near a !')],
    ['K',T('Xem nâng cấp kỹ năng','View skill upgrades')],
    ['P / Esc',T('Tạm dừng','Pause')]]
-  heading('M-01   /   SPECIMEN',T('Điều khiển','Controls'),rows.map(r=>'<div class="control"><b>'+r[0]+'</b>'+r[1]+'</div>').join('')+'\n'+T('Kéo mồi về lõi để ăn. Quay lại vệt máu trong 7 giây để hồi máu. Tìm 2 lõi xung để nâng kỹ năng.','Pull prey to the core to feed. Retrace your trail within 7 seconds to heal. Find 2 pulse cores to upgrade.'))
+  heading('M-01   /   SPECIMEN',T('Điều khiển','Controls'),rows.map(r=>'<div class="control"><b>'+r[0]+'</b>'+r[1]+'</div>').join('')+'\n'+T('Kéo mồi về lõi để lớn lên. Bị thương sẽ co lại. Vệt máu hồi máu trong 7 giây. Tìm 2 lõi xung để nâng kỹ năng.','Feed to grow. Taking damage shrinks you. Retrace your trail within 7 seconds to heal. Find 2 cores to upgrade.'))
  }else if(s==='settings'){
   heading('MUTATION   /   ABYSS STATION',T('Cài đặt','Settings'),'<label>'+T('Âm lượng','Volume')+'<input type="range" min="0" max="100" value="'+Math.round(volume*100)+'"><b id="level">'+Math.round(volume*100)+'%</b></label>')
   $('input').oninput=e=>{volume=e.target.value/100;sound=volume>0;levels();navigation();$('#level').textContent=e.target.value+'%';tone(420,410,.07,.07)}
@@ -2000,7 +2410,7 @@ function menu(s){
  }else{
   let paused=s==='pause',win=s==='win'
   let title=paused?T('Tạm dừng','Paused'):win?T('Đã thoát buồng nuôi','Containment escaped'):T('Mất tín hiệu','Signal lost')
-  let stats=T('Thời gian','Time')+'  '+Math.floor(clock/60)+':'+String(Math.floor(clock%60)).padStart(2,'0')+'   ·   '+T('Nhật ký ','Log ')+(mission.log?'1/1':'0/1')+'   ·   '+T('Hấp thụ ','Consumed ')+cleared
+  let stats=T('Thời gian','Time')+'  '+Math.floor(clock/60)+':'+String(Math.floor(clock%60)).padStart(2,'0')+'   ·   '+T('Nhật ký ','Log ')+(mission.log?'1/1':'0/1')+'   ·   '+T('Hấp thụ ','Consumed ')+cleared+'   ·   '+T('Ném trúng ','Throw hits ')+(mission.hits||0)
   const status=mission.skill?skillName(mission.skill):T('Lõi xung ','Pulse cores ')+coreCount()+'/2'
   if(win){
    const won=completedSkills()
@@ -2041,6 +2451,7 @@ function openSkills(){
  menu('skills')
 }
 $('#skill').onclick=openSkills
+$('#carry').onclick=()=>{handleCarry();$('#carry').blur()}
 $('#act').onclick=()=>{
  if(state!=='play')return
  if($('#act').dataset.mode==='upgrade')openSkills()
@@ -2055,6 +2466,7 @@ onkeydown=e=>{
   if(e.target?.tagName==='BUTTON'&&e.code==='Space')return
   if(e.code==='Space'){if(mission.broken)queued={};else activity=true}
   if(e.code==='KeyE')activity=true
+  if(e.code==='KeyF'){handleCarry();return}
   if(e.code==='KeyK'){e.preventDefault();openSkills();return}
   if(e.code==='ShiftLeft'||e.code==='ShiftRight')requestDash()
   if(e.code==='Escape'||e.code==='KeyP')menu('pause')
@@ -2123,12 +2535,13 @@ const airlock={id:'exit',x:exit.x,y:exit.y}
 function activeMarkers(){
  if(!mission.broken)return [tank]
  const list=interactables.filter(item=>!mission[item.id])
- if(mission.east)list.push(airlock)
+ for(const pane of windows01)if(!mission[pane.id]&&dist(pane,hero)<215)list.push(pane)
+ if(mission.east&&mission.labGlass)list.push(airlock)
  return list
 }
 function cuePoint(item,Y){
  const lift={tank:43,exit:13,valve:36,grate:31,log:32,console:33}
- const y=item.y-(lift[item.id]||36)
+ const y=item.y-(item.rect?(item.id==='floorGlass'?29:0):lift[item.id]||36)
  // Decide which side to use before bobbing so the badge never jumps on every pulse.
  const below=y-Y<55
  return {x:item.x,y:(below?item.y+33:y)+(reduce?0:Math.round(2*sin(t*3.5+item.x))),below}
@@ -2136,9 +2549,9 @@ function cuePoint(item,Y){
 function tapTarget(x,y){
  const id=nearby()
  if(!id||id==='tank')return false
- const item=interactables.find(s=>s.id===id)
+ const item=interactables.find(s=>s.id===id)||windows01.find(s=>s.id===id)
  const world={x:x+camX,y:y+camY}
- return dist(world,cuePoint(item,camY))<23||dist(world,item)<26
+ return dist(world,cuePoint(item,camY))<23||(item.rect?onRect(world,item.rect,8):dist(world,item)<26)
 }
 function drawCues(X,Y,id){
  if(ending>0||blackout>.5)return
@@ -2147,7 +2560,7 @@ function drawCues(X,Y,id){
   if(x<10||x>630||item.y-Y<0||item.y-Y>359)continue
   if(y<52||y>346)continue
   const near=item.id===id||item.id==='exit'
-  const color=item.core?mint:item.id==='log'?'#c5bcff':gold
+  const color=item.rect?'#8cdeff':item.core?mint:item.id==='log'?'#c5bcff':gold
   c.save();c.translate(Math.round(x),Math.round(y))
   const fill=near?color:'#07121e',mark=near?'#081522':color
   glow(0,0,near?24:18,color+(near?'75':'38'))
@@ -2159,6 +2572,7 @@ function drawCues(X,Y,id){
    for(let i=0;i<5;i++){box(3-i,-i,2,2,mark);box(3-i,i,2,2,mark)}
   }else{
    box(-1,-6,3,8,mark);box(-1,3,3,3,mark)
+   if(item.rect&&item.id!=='floorGlass'){c.restore();continue}
    const flip=point.below?-1:1
    poly([-4,14*flip,4,14*flip,0,18*flip],color)
   }
@@ -2168,7 +2582,7 @@ function drawCues(X,Y,id){
 function updateTracker(){
  const strip=$('#tracker'),step=questStep(),n=coreCount(),ready=readyToUpgrade()
  strip.hidden=ending>0
- const token=[vi,step,mission.valve,n,mission.skill,tactile()].join('/')
+ const token=[vi,step,mission.valve,mission.labGlass,n,mission.skill,tactile()].join('/')
  if(strip.dataset.key===token)return
  strip.dataset.key=token
  $('#objective .hudIcon').innerHTML=icon('quest')
@@ -2187,6 +2601,7 @@ function actionHint(id,mobile){
  const tap=mobile?T('CHẠM','TAP'):'E'
  const grab=mobile?T('NÚT ĐỎ','RED PAD'):T('CHUỘT TRÁI','LEFT MOUSE')
  if(id){
+  if(windows01.some(pane=>pane.id===id))return [tap,T('Đập kính để bò qua','Break the glass to crawl through'),'interact']
   const labels={
    tank:T('Đập vỡ kính','Shatter the glass'),console:T('Mở khóa A-01','Unlock A-01'),
    log:T('Đọc nhật ký','Read shift log'),grate:T('Phá lưới chắn','Break the grate'),
@@ -2195,15 +2610,18 @@ function actionHint(id,mobile){
   return [tap,labels[id]||T('Lấy lõi xung','Collect pulse core'),'interact']
  }
  if(lock){
-  if(!hand)return ['SPACE',T('Nhả phím để thả con mồi','Release to drop prey')]
+  if(!hand||mobile&&!hand.swept)return [mobile?grab:'SPACE',T('Giữ để ăn · Buông để thả','Hold to feed · Release to drop')]
   return ['',mobile?T('Rê ra rồi kéo về tâm nút đỏ để hấp thụ','Drag out, then back to the red pad to feed'):T('Kéo mồi sát lõi để ăn · Buông để thả','Drag prey to your core to feed · Release to drop')]
  }
+ if(carried)return mobile?['',T('Chạm đích để ném · Nút Ném tự nhắm','Tap the target or use Throw to auto-aim')]:[T('CHUỘT TRÁI','LEFT MOUSE'),T('Ném vào điểm ngắm · F tự nhắm','Throw at cursor · F to auto-aim')]
  if(readyToUpgrade())return [mobile?T('CHẠM','TAP'):'K',T('Chọn một kỹ năng mới','Pick a new skill'),'upgrade']
  if(!mission.moved)return mobile?[T('KÉO BÊN TRÁI','DRAG ON LEFT'),T('Bò trên tường và trần','Climb walls and ceilings')]:['WASD',T('Bò trên tường và trần','Climb walls and ceilings')]
- if(mission.east&&dist(hero,exit)<172)return ['',T('Đi vào cửa LAB 02','Move into the LAB 02 airlock')]
+ if(mission.east&&mission.labGlass&&dist(hero,exit)<172)return ['',T('Đi vào cửa LAB 02','Move into the LAB 02 airlock')]
  if(!mission.practised&&mission.skill==='double')return [mobile?'»':'SHIFT',T('Nhấn hai lần để lướt liên tiếp','Tap twice to dash twice')]
  if(!mission.practised&&mission.skill==='reach'&&enemies.some(q=>dist(q,hero)<gripRange()&&clear(q,hero)))
   return [mobile?grab:'SPACE',T('Giữ để bắt xa hơn 50%','Hold to grab from 50% farther')]
+ if(!mission.grab&&!cleared&&hero.x<492&&enemies.some(q=>dist(q,hero)<gripRange()&&clear(q,hero)))return [mobile?grab:'SPACE',T('Giữ để ăn mồi và lớn lên','Hold to feed and grow')]
+ if(!mission.lifted&&propInReach()&&hero.y>210&&hero.x<540)return [mobile?'»':'SHIFT',T('Lướt vào đồ vật để phá','Dash into furniture to smash it')]
  if(!mission.console&&interactables.some(s=>!mission[s.id]&&dist(s,hero)<142&&clear(hero,s)))return ['!',T('Lại gần để tương tác','Move closer to interact')]
  if(!mission.console&&hero.x>425&&hero.y>192)return [mobile?T('KÉO','DRAG'):'WASD',T('Vòng qua mép sàn để bò lên trên','Climb around the edge of the platform')]
  if(mission.console&&hero.y<170&&hero.x>425&&hero.x<760)return ['',T('Cửa A-01 đã mở ở tầng dưới','A-01 is open on the lower level')]
@@ -2212,7 +2630,20 @@ function actionHint(id,mobile){
   return [mobile?'»':'SHIFT',T('Lướt để né hơi nóng','Dash to dodge steam')]
  return []
 }
+function carryHint(){
+ const el=$('#carry'),mobile=tactile()
+ const p=ending>0||blackout>.5||!mission.broken?null:carried||propInReach()
+ el.hidden=!p
+ if(!p)return
+ const key=[vi,mobile,p.kind,!!carried].join('/')
+ if(key===el.dataset.mode)return
+ const name={chair:T('ghế','chair'),desk:T('bàn','desk'),crate:T('thùng','crate')}[p.kind]
+ const title=(carried?T('Ném ','Throw '):T('Nhấc ','Lift '))+name
+ el.innerHTML=(mobile?'':'<kbd>F</kbd>')+icon(carried?'throw':'lift')+'<span>'+title+'</span>'
+ el.dataset.mode=key;el.classList.toggle('loaded',!!carried)
+}
 function hint(id){
+ carryHint()
  updateTracker()
  const el=$('#act'),msg=$('#notice')
  const [key,caption,mode='tip']=actionHint(id,tactile())
@@ -2232,11 +2663,23 @@ cv.onpointerdown=e=>{
  if(!mission.broken){activity=true;return}
  cv.setPointerCapture(e.pointerId)
  let [x,y]=point(e),id=e.pointerId,mouse=e.pointerType=='mouse'
- if(e.button===0&&tapTarget(x,y)){activity=true;return}
- if(mouse&&e.button===0&&nearby()&&Math.hypot(x+camX-hero.x,y+camY-hero.y)<80){activity=true;return}
+ if(!mouse&&H(x-490,y-303)<36){touch[id]='dash';requestDash();return}
+ if(!mouse&&x<165&&y>214){stick={x,y,id};aim=[0,0];return}
+ // Keep the red grab pad usable even when the camera moves past furniture.
+ if(!mouse&&!carried&&H(x-568,y-284)<37){hand={x,y,a:x,b:y,id,mouse};queued=hand;return}
+ if(e.button===0){
+  const pos={x:x+camX,y:y+camY}
+  if(carried){throwProp(pos);propPointer=id;return}
+  const onCrew=enemies.some(q=>Math.abs(q.x-pos.x)<9&&Math.abs(q.y-pos.y)<18)
+  if(!onCrew){
+   if(tapTarget(x,y)){activity=true;propPointer=id;return}
+   const p=propInReach(pos)
+   if(p){takeProp(p);propPointer=id;return}
+   if(mouse&&nearby()&&dist(pos,hero)<80){activity=true;propPointer=id;return}
+  }
+ }
  if(mouse&&e.button===2){chase={x,y,id};return}
  if(!mouse&&x<320){stick={x,y,id};aim=[0,0]}
- else if(!mouse&&H(x-490,y-303)<36){touch[id]='dash';requestDash()}
  else{hand={x,y,a:x,b:y,id,mouse};queued=hand}
 }
 cv.oncontextmenu=e=>e.preventDefault()
@@ -2244,13 +2687,15 @@ cv.onpointermove=e=>{let [x,y]=point(e);if(chase?.id==e.pointerId)Object.assign(
  if(!mission.broken)return
  if(e.pointerType=="mouse"){
  mousePos={x,y,mouse:true}
+ aimThrow=true
+ if(propPointer===e.pointerId)return
  if(!(e.buttons&1)&&hand?.mouse)hand=null
  if(!(e.buttons&2))chase=null
  if((e.buttons&1)&&!hand){hand={x,y,id:e.pointerId,mouse:true};queued=hand}
  if((e.buttons&2)&&!chase)chase={x,y,id:e.pointerId}
 }if(stick?.id==e.pointerId)aim=[x-stick.x,y-stick.y];if(hand?.id==e.pointerId)Object.assign(hand,{x,y})}
 cv.onpointerleave=()=>{mousePos=null}
-cv.onlostpointercapture=cv.onpointerup=cv.onpointercancel=e=>{if(chase?.id==e.pointerId&&(e.pointerType!="mouse"||!(e.buttons&2)))chase=null;if(stick?.id==e.pointerId)aim=stick=null;if(hand?.id==e.pointerId&&(e.pointerType!="mouse"||!(e.buttons&1)))hand=null;delete touch[e.pointerId]}
+cv.onlostpointercapture=cv.onpointerup=cv.onpointercancel=e=>{if(propPointer===e.pointerId)propPointer=null;if(chase?.id==e.pointerId&&(e.pointerType!="mouse"||!(e.buttons&2)))chase=null;if(stick?.id==e.pointerId)aim=stick=null;if(hand?.id==e.pointerId&&(e.pointerType!="mouse"||!(e.buttons&1)))hand=null;delete touch[e.pointerId]}
 function update(dt){
  if(ending>0){
   ending-=dt
@@ -2284,7 +2729,7 @@ function update(dt){
  let travelled=m>3&&stick||!stick&&m>.05||boost>0?H(p.x-oldX,p.y-oldY):0
  if(!mission.moved&&m>0&&H(p.x-242,p.y-186)>94)mission.moved=true
  bleed(p,travelled,dt)
- hunt(p,dt);contactMeal(p);crew(p,dt);simulateHazards(p,dt)
+ updateObjects(dt);hunt(p,dt);contactMeal(p);crew(p,dt);simulateHazards(p,dt)
  dust=dust.filter(z=>{z.x+=cos(z.a)*z.v*dt;z.y+=sin(z.a)*z.v*dt;return(z.l-=dt)>0})
  shards=shards.filter(z=>{z.vy+=dt*561;z.x+=dt*z.vx;z.y+=dt*z.vy;z.a+=dt*12;if(z.y>314){z.y=314;z.vy*=-.22};return (z.l-=dt)>0})
  if(p.hp<=0){menu('dead');return}
@@ -2292,14 +2737,14 @@ function update(dt){
 }
 function draw(){
  let p=hero,X=cl(Math.round(camX+(impact>0&&!reduce?sin(t*158)*3:0)),0,W-640),Y=cl(Math.round(camY+(impact>0&&!reduce?cos(t*162)*3:0)),0,B-360)
- machinery(X,Y);stainArt(p)
+ machinery(X,Y);stainArt(p);drawRoomObjects(X,Y)
  for(let q of enemies)if(q.x>X-42&&q.x<X+682&&q.y>Y-43&&q.y<Y+402)drawCrew(q,p)
  drawMeals(p);drawShots()
  for(let z of dust)box(z.x,z.y,3,3,z.col)
  if(mission.broken)body(p);else incubate(p)
- paintFx();foreground(p,X,Y)
+ drawThrown();paintFx();foreground(p,X,Y)
  const id=nearby()
- drawCues(X,Y,id);hud(p);hint(id)
+ drawCues(X,Y,id);hud(p);drawBioDelta(p,X,Y);hint(id)
 }
 let last=0
 function loop(now){
