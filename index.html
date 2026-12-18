@@ -182,6 +182,11 @@ h2{font:bold 3.6cqw/1.1 Arial;letter-spacing:-.12cqw;text-transform:uppercase;ma
 .cabinet .missing :is(b,small){color:#a6bbc9}
 #message .cabinet b{font:700 1.64cqw Arial}
 .cabinet span{font-size:1.32cqw;line-height:1.3}
+#opts button.selectMap:disabled{--tone:#f1aa77;border-color:#384352;cursor:default;background:#09131eee;color:#98aeb9}
+#opts .selectMap:disabled canvas{filter:grayscale(.9);opacity:.5}
+#opts .selectMap:disabled .mapCaption span{color:#f1bb93}
+#opts .selectMap:disabled .mapStatus{color:#f3b584}
+#game[data-page=travel] #opts{width:42cqw}
 </style>
 <!-- Impact atlas license
 MIT License
@@ -218,7 +223,7 @@ SOFTWARE.
   <div class="subtitle">ABYSS STATION</div>
  </div>
  <div id="choices" class="stack"></div>
- <div id="version"><i></i> v0.3.1 <span>//</span> <span id="vlabel"></span></div>
+ <div id="version"><i></i> v0.3.2 <span>//</span> <span id="vlabel"></span></div>
 </section>
 <aside id="panel" hidden>
  <div id="sheet">
@@ -303,13 +308,17 @@ function initCrew([x,y,suit,kind='civil'],i){
  cry:0,work:2.2+i*.7,stepSound:0}
 }
 function loadStage(snapshot=null,index=0,stats=null,arrival=null){
- selectRoom(snapshot?.stage??index)
+ const dest=snapshot?.stage??index
+ if(!canEnter(dest))return false
+ if(!arrival&&Number.isInteger(snapshot?.passed))passed=progressFor(snapshot)
+ selectRoom(dest)
  const copy=snapshot?cloneState(snapshot):null
  rooms=arrival?.inactive||copy?.rooms||{}
  mission={inherited:stats?.skills||[],broken:stage>0,console:false,valve:false,grate:false,east:false,log:false,grab:false,drop:false,
   gone:[],bayCore:false,shaftCore:false,skill:'',practised:false,dashed:false,moved:stage>0,...copy?.mission}
  // Old checkpoints may already have progressed past the opening tutorial.
  if(mission.console)mission.moved=true
+ if(stage===passed)mission.completed=false
  if(!skillPool().includes(mission.skill)||coreCount()!==2)mission.skill=''
  if(arrival){
   mission.broken=mission.moved=true
@@ -345,7 +354,8 @@ function roomState(){
  return cloneState({stage,mission,hero,survivors,time:clock,cleared,carrying:carried?.id})
 }
 function checkpoint(label){
- save={...roomState(),rooms:cloneState(rooms)}
+ save={...roomState(),rooms:cloneState(rooms),passed}
+ if(pending?.held!=null){pending=null;writeValue(marker+'.next',null)}
  const persisted=writeValue(marker,save)
  notice(label+(persisted?T('   ·   Đã lưu','   ·   Saved'):T('   ·   Lưu tạm','   ·   Session only')),2.25)
 }
@@ -2079,29 +2089,44 @@ function carryStats(){
  return {bio:hero.bio,hp:hero.hp,skills:[...new Set([...mission.inherited,...(mission.skill?[mission.skill]:[])])]}
 }
 function finishRoom(){
+ if(!mapOpen(stage)||level.transit)return
+ if(stage===passed)passed++
  save=null;writeValue(marker,null);writeValue(winKey(),true)
  if(mission.skill)writeValue(winKey()+'.'+mission.skill,true)
  // Preserve the handoff even if the page is closed on the results screen.
  mission.completed=true
  const dest=maps[stage+1]?stage+1:terminals[stage]?.[0].to
- pending=dest==null?null:{stage:dest,from:stage,stats:carryStats(),rooms:archive()}
+ pending=dest==null?null:{stage:dest,from:stage,stats:carryStats(),rooms:archive(),passed}
  writeValue(marker+'.next',pending)
  menu('win')
 }
 let pending=readValue(marker+'.next',null)
 function enterRoom(i,stats=null){
+ if(!canEnter(i)||(!stats&&decks[i]))return false
  const route=stats&&pending
  pending=save=null
  if(stats){
   const link=terminals[route?.from]?.find(q=>q.to===i)
   arrive(i,stats,route?.rooms||{},link?.arrival)
  }else{
+  passed=i
   loadStage(null,i)
   if(i)checkpoint(mapCode(i)+'   ·   '+mapName(i))
   else writeValue(marker,null)
   menu('play')
  }
  writeValue(marker+'.next',null)
+}
+function resumeRoute(){
+ if(!pending)return
+ if(pending.held==null){enterRoom(pending.stage,pending.stats);return}
+ const {stage:i,held,rooms:inactive}=pending
+ if(!mapOpen(i))return
+ loadStage(null,i)
+ rooms=inactive
+ menu('play')
+ if(mission.broken)checkpoint(legacyMessage(held))
+ else notice(legacyMessage(held),5)
 }
 function phase(){
  if(stage===1)return !mission.relay?1:!mission.alpha&&!mission.beta?2:!mission.paired?3:!mission.echo?4:5
@@ -2245,7 +2270,7 @@ function ventWarning(){
 // A service deck is a separate playable room. Its ID stays stable as new maps are appended.
 const duct01=100
 const deckSpecs=[{
- id:duct01,chapter:'01',title:['Mê cung đường ống','Pipe labyrinth'],
+ id:duct01,chapter:'01',route:[0,1,2,3,4,5],title:['Mê cung đường ống','Pipe labyrinth'],
  // Each digit identifies a cell with a passage to its right or below.
  right:['0135','124','012345','12','0345'],down:['02345','1356','023456','012356'],
  columns:7,expressRow:2,
@@ -2289,8 +2314,12 @@ const trinkets=[
 const extras=i=>[...(terminals[i]||[]),...trinkets.filter(q=>q.zone===i)]
 const latchCount=()=>level.gates.filter(([id])=>mission[id]).length
 const linkName=()=>[level.ports[0],level.ports.at(-1)].map(([i])=>String(i+1).padStart(2,'0')).join(' ↔ ')
-const deckGoal=()=>latchCount()===level.gates.length?T('Lối tắt '+linkName()+' đã mở',linkName()+' shortcut open'):
- T('Mở chốt đường tắt','Open shortcut locks')+'  '+latchCount()+'/'+level.gates.length
+function deckGoal(){
+ if(latchCount()<level.gates.length)return T('Mở chốt đường tắt','Open shortcut locks')+'  '+latchCount()+'/'+level.gates.length
+ const locked=level.ports.find(([i])=>!mapOpen(i))
+ if(locked)return unlockHint(locked[0])
+ return T('Lối tắt '+linkName()+' đã mở',linkName()+' shortcut open')
+}
 function returnGoal(){
  if(trinkets.some(q=>q.zone===stage&&!owned(q)))return T('Tìm đồ chơi còn sót','Find the hidden toy')
  if(!mission.log)return T('Tìm nhật ký còn thiếu','Find the missing log')
@@ -2298,6 +2327,8 @@ function returnGoal(){
  return T('Đã nhặt đủ đồ trong map','All items collected here')
 }
 function transitAction(s){
+ if(s?.port&&lockedPort(s))return unlockHint(s.to)
+ if(s?.port&&canChooseStop(s))return T('Chọn điểm đến','Choose a destination')
  if(s?.port)return s.to===s.map?T('Đến ','Enter ')+mapCode(s.map)+' · '+mapName(s.map):T('Vào mê cung đường ống','Enter the pipe labyrinth')
  if(s?.toy)return T('Nhặt ','Pick up ')+T(...s.name)
  if(s?.latch)return T('Mở chốt ','Unlock gate ')+s.latch
@@ -2305,6 +2336,8 @@ function transitAction(s){
 function handleDevice(s){
  if(s.port){
   if(hot()){notice(T('Khóa van làm mát trước','Close the cooling valve first'));return}
+  if(lockedPort(s)){notice(unlockHint(s.to));sfx(132,76,.18,.04,'triangle');return}
+  if(canChooseStop(s)){menu('travel');return}
   arrive(s.to,carryStats(),archive(),s.arrival)
   return
  }
@@ -2321,6 +2354,57 @@ function handleDevice(s){
 // Keep only inactive rooms here. Snapshots never contain another copy of this table.
 let rooms={}
 const cloneState=value=>JSON.parse(JSON.stringify(value))
+// Number of story exits cleared in sequence in this run. The deck itself is never a story exit.
+function progressFor(record){
+ if(!record)return 0
+ if(Number.isInteger(record.passed))return cl(record.passed,0,maps.length)
+ // Older releases allowed jumping ahead. Only count an unbroken chain of victories.
+ let n=0
+ while(n<maps.length){
+  const prior=record.stage===n?record:record.rooms?.[n]
+  if(!(prior?.mission?prior.mission.completed:readValue(winKey(n),false)))break
+  n++
+ }
+ return n
+}
+let passed=progressFor(save||pending)
+const mapOpen=i=>Number.isInteger(i)&&!!maps[i]&&i<=passed
+const canEnter=i=>decks[i]?mapOpen(decks[i].route[0]):mapOpen(i)
+const lockedPort=q=>q.port&&!canEnter(q.to)
+const unlockHint=i=>T('Qua ','Clear ')+mapCode(i-1)+T(' để mở ',' to unlock ')+mapCode(i)
+const unlockedHere=deck=>deck.route.filter(mapOpen).length
+// A shorter demo never qualifies as a complete chapter.
+const directReady=deck=>!!deck&&deck.route.every(mapOpen)
+const canChooseStop=q=>q.port&&directReady(decks[q.to])
+function migrateRoute(){
+ const record=save||pending
+ if(!record||canEnter(record.stage??0))return
+ // Park an out-of-order legacy room rather than discarding its pickups and mission.
+ const inactive=cloneState(record.rooms||{})
+ if(save){
+  const {rooms:unused,...current}=record
+  inactive[current.stage]=current
+ }
+ const target=Math.min(passed,maps.length-1),active=inactive[target]
+ delete inactive[target]
+ const held=record.stage
+ save=active?{...active,rooms:inactive,passed,held}:null
+ pending=active?null:{stage:target,rooms:inactive,passed,held}
+}
+function legacyMessage(i){
+ return T('Đã giữ tiến độ ','Kept progress for ')+mapCode(i)+T(' · Qua từng map để mở lại',' · Clear earlier maps to return')
+}
+function transferAtHatch(dest){
+ // Re-check the physical hatch and unlocks when confirming from the travel panel.
+ const s=interactables.find(q=>q.id===nearby()&&q.port)
+ if(!s||hot()||ending||state!=='travel'||!canChooseStop(s))return
+ if(dest===s.to){arrive(s.to,carryStats(),archive(),s.arrival);return}
+ const deck=decks[s.to]
+ if(dest===stage||!deck.route.includes(dest)||!mapOpen(dest))return
+ const stop=deck.sensors.find(q=>q.port&&q.to===dest)
+ arrive(dest,carryStats(),archive(),stop?.arrival)
+}
+migrateRoute()
 const owned=q=>!!(q.zone===stage?mission:rooms[q.zone]?.mission)?.[q.id]
 const toyCount=()=>trinkets.filter(owned).length
 const toyLabel=()=>T('Đồ chơi ','Toys ')+toyCount()+'/'+trinkets.length
@@ -2328,6 +2412,7 @@ function archive(){
  return {...rooms,[stage]:roomState()}
 }
 function arrive(index,stats,stored,position){
+ if(!canEnter(index))return false
  const next=stored[index]
  const inactive={...stored}
  delete inactive[index]
@@ -3018,7 +3103,7 @@ function drawLinks(X,Y){
  if(!mission.broken)return
  for(const q of interactables){
   if(q.x<X-94||q.x>X+734||q.y<Y-94||q.y>Y+454)continue
-  const {x,y,color}=q
+  const {x,y}=q,locked=lockedPort(q),color=locked?'#ff7166':q.color
   if(q.port){
    // Recessed round access pipe. Twin blinking bars match the colour on both sides.
    lit(x,y,88,color)
@@ -3033,8 +3118,11 @@ function drawLinks(X,Y){
     box(x+d*32-3,y-13,7,26,ink)
     for(let j=0;j<4;j++)box(x+d*32-1,y-11+j*6,3,4,sin(t*3+j)>-.4?color:'#385462')
    }
+   if(locked){
+    for(const d of [-1,1])for(let j=0;j<4;j++)box(x-19+j*10,y+d*21-2,8,4,color)
+   }
    txt(level.transit?String(q.map+1).padStart(2,'0'):'↔',x,y+7,level.transit?21:25,color,'center')
-   label(x,y+49,level.transit?['BAY','LAB','MNT'][q.map]||mapCode(q.map):T('MÊ CUNG','MAZE'),color,10)
+   label(x,y+49,locked?T('KHÓA','LOCKED'):level.transit?['BAY','LAB','MNT'][q.map]||mapCode(q.map):T('MÊ CUNG','MAZE'),color,10)
   }else if(q.toy&&!mission[q.id]){
    lit(x,y,55,color)
    box(x-20,y-16,40,35,'#110f16');box(x-19,y-15,38,30,'#453324')
@@ -3230,8 +3318,8 @@ function menu(s){
   list.append(b);return b
  }
  const startSelected=()=>enterRoom(selectedMap),resume=()=>begin(true),back=()=>menu(parentMenu)
- const goNew=i=>{selectedMap=i;if(save||pending)menu('confirm');else startSelected()}
- const advance=()=>enterRoom(pending.stage,pending.stats)
+ const goNew=i=>{if(!mapOpen(i))return;selectedMap=i;if(save||pending)menu('confirm');else startSelected()}
+ const advance=resumeRoute
  function heading(k,title,msg=''){
   $('#eyebrow').textContent=k;$('h2').textContent=title;$('#message').innerHTML=msg
  }
@@ -3242,6 +3330,16 @@ function menu(s){
   item('chapters',T('Chọn chương','Chapters'),()=>menu('chapters'))
   item('help',T('Hướng dẫn','How to play'),()=>menu('guide'))
   item('gear',T('Cài đặt','Settings'),()=>menu('settings'))
+  return
+ }
+ if(s==='travel'){
+  const hatch=interactables.find(q=>q.port&&q.id===nearby())
+  if(!hatch||!canChooseStop(hatch)){menu('play');return}
+  const deck=decks[hatch.to]
+  heading(ch,T('Chọn điểm đến','Choose a destination'),T('Đã mở đủ các map trong chương. Bạn có thể đi thẳng hoặc qua mê cung.','Every map in this chapter is unlocked. Travel directly or enter the maze.'))
+  for(const i of deck.route)if(i!==stage)item('play',mapCode(i)+' · '+(mapName(i)||''),()=>transferAtHatch(i))
+  item('chapters',mapName(hatch.to),()=>transferAtHatch(hatch.to))
+  item('back',T('Ở lại','Stay here'),()=>menu('play'))
   return
  }
  if(s==='toys'){
@@ -3258,13 +3356,17 @@ function menu(s){
   return
  }
  if(s==='chapters'){
-  heading(ch,T('Chọn màn chơi','Select a map'),T('Chọn màn để chơi từ đầu. Muốn giữ tiến độ, dùng cửa ↔ ở đầu mỗi map để quay lại qua mê cung.','Pick a map for a fresh run. Use the ↔ hatch near each start to revisit maps without losing progress.'))
+  heading(ch,T('Chọn màn chơi','Select a map'),T('Qua từng map để mở map kế tiếp. Dùng cửa ↔ để quay lại và giữ tiến độ. Chọn màn ở đây để chơi lại.','Clear each map to unlock the next. Use ↔ to revisit maps and keep progress. Pick a map here to restart.'))
   const notes=[T('Thoát khỏi bể kính','Breach the tank'),T('Lần theo tiếng gõ','Trace the knocking'),T('Vượt giếng tua-bin','Scale the turbine shaft')]
   maps.forEach((_,i)=>{
    const b=item('play',mapName(i),()=>goNew(i))
-   const won=readValue(winKey(i),false),current=save&&(save.stage??0)===i
+   const locked=!mapOpen(i),won=i<passed,current=save&&(save.stage??0)===i
+   const note=locked?T('Hoàn thành ','Clear ')+mapCode(i-1):notes[i]
+   const status=locked?T('Đã khóa','Locked'):current?T('Đang chơi','In progress'):won?T('Đã qua','Cleared'):T('Bắt đầu','Play')
+   b.disabled=locked
+   if(locked)b.title=unlockHint(i)
    b.className='selectMap scene'+i
-   b.innerHTML='<canvas width="125" height="55"></canvas><span class="mapCaption"><small>'+mapCode(i)+'</small><b>'+mapName(i)+'</b><span>'+notes[i]+'</span></span><span class="mapStatus">'+(current?T('Đang chơi','In progress'):won?T('Đã qua','Cleared'):T('Bắt đầu','Play'))+icon(won&&!current?'tick':'play')+'</span>'
+   b.innerHTML='<canvas width="125" height="55"></canvas><span class="mapCaption"><small>'+mapCode(i)+'</small><b>'+mapName(i)+'</b><span>'+note+'</span></span><span class="mapStatus">'+status+icon(locked?'lock':won&&!current?'tick':'play')+'</span>'
    mapPreview(b.querySelector('canvas'),i)
   })
   if(!$('#game').hasAttribute('data-standalone')){
@@ -3286,14 +3388,14 @@ function menu(s){
    ['E',T('Tương tác gần dấu !','Interact near a !')],
    ['K',T('Xem nâng cấp kỹ năng','View skill upgrades')],
    ['P / Esc',T('Tạm dừng','Pause')]]
-  heading('M-01   /   SPECIMEN',T('Điều khiển','Controls'),rows.map(r=>'<div class="control"><b>'+r[0]+'</b>'+r[1]+'</div>').join('')+'\n'+T('Kéo mồi về lõi để lớn lên. Bị thương sẽ co lại. Vệt máu hồi máu trong 7 giây. Tìm 2 lõi xung để nâng kỹ năng. Dùng cửa ↔ ở đầu map để đến mê cung. Tìm ★ để sưu tập đồ chơi.','Feed to grow. Taking damage shrinks you. Retrace your trail within 7 seconds to heal. Find 2 cores to upgrade. Use the ↔ hatch near the start to enter the maze. Look for ★ toys.'))
+  heading('M-01   /   SPECIMEN',T('Điều khiển','Controls'),rows.map(r=>'<div class="control"><b>'+r[0]+'</b>'+r[1]+'</div>').join('')+'\n'+T('Kéo mồi về lõi để lớn lên. Bị thương sẽ co lại. Vệt máu hồi máu trong 7 giây. Tìm 2 lõi xung để nâng kỹ năng. Qua từng map để mở cửa tương ứng trong mê cung ↔. Tìm ★ để sưu tập đồ chơi.','Feed to grow. Taking damage shrinks you. Retrace your trail within 7 seconds to heal. Find 2 cores to upgrade. Clear each map to unlock the next ↔ gate in the maze. Look for ★ toys.'))
  }else if(s==='settings'){
   heading('MUTATION   /   ABYSS STATION',T('Cài đặt','Settings'),'<label>'+T('Âm lượng','Volume')+'<input type="range" min="0" max="100" value="'+Math.round(volume*100)+'"><b id="level">'+Math.round(volume*100)+'%</b></label>')
   $('input').oninput=e=>{volume=e.target.value/100;sound=volume>0;levels();navigation();$('#level').textContent=e.target.value+'%';tone(420,410,.07,.07)}
   item('globe',T('Ngôn ngữ  ·  Tiếng Việt','Language  ·  English'),swap)
   item('gear',T('Rung màn hình','Screen shake')+'  ·  '+(reduce?T('Tắt','Off'):T('Bật','On')),()=>{reduce=!reduce;writeValue('abyss.motion',reduce);menu(s)})
  }else if(s==='confirm'){
-  heading(ch,mapCode(selectedMap)+' · '+mapName(selectedMap),T('Bắt đầu lượt mới ở đây sẽ thay thế điểm lưu hiện tại. Đồ chơi, chốt mở đường, kỹ năng và sinh khối sẽ được đặt lại.','Starting here replaces your checkpoint and resets toys, shortcut locks, skills and biomass.'))
+  heading(ch,mapCode(selectedMap)+' · '+mapName(selectedMap),T('Bắt đầu lượt mới ở đây sẽ thay thế điểm lưu hiện tại. Bạn sẽ mất đồ chơi, chốt, kỹ năng và sinh khối đã tích lũy. Các map phía sau sẽ khóa lại.','Starting here replaces your checkpoint and resets toys, shortcut locks, skills and biomass. Later maps will lock again.'))
   item('reset',T('Chơi từ đầu','Start over'),startSelected,true)
  }else if(s==='log'){
   const entries=[
@@ -3336,7 +3438,10 @@ function menu(s){
 function swap(){vi=!vi;writeValue('abyss.vi',vi);menu(state)}
 function begin(resume){
  initSound()
- if(state!=='pause'&&state!=='log')loadStage(save)
+ if(state!=='pause'&&state!=='log'){
+  if(loadStage(save)===false)return
+  if(save?.held!=null)notice(legacyMessage(save.held),5)
+ }
  menu('play');sfx(88,151,.53,.07)
 }
 $('#lang').onclick=swap
@@ -3374,7 +3479,7 @@ onkeydown=e=>{
  }else{
   if(e.repeat)return
   let list=[...document.querySelectorAll((state==='intro'?'#choices':'#opts')+' button:not(:disabled)')]
-  if((state==='skills'||state==='toys')&&['KeyK','Escape','KeyP'].includes(e.code)){menu('play');return}
+  if((state==='skills'||state==='toys'||state==='travel')&&['KeyK','Escape','KeyP'].includes(e.code)){menu('play');return}
   if(e.code==='Escape'||e.code==='KeyP'){
    if(state==='pause'||state==='log')begin(true)
    else if(state!=='intro')menu(state==='dead'||state==='win'?'intro':parentMenu)
@@ -3467,14 +3572,17 @@ function drawCues(X,Y,id){
   if(x<10||x>630||item.y-Y<0||item.y-Y>359)continue
   if(y<52||y>346)continue
   const near=item.id===id||item.id==='exit'
-  const color=item.color?item.color:item.rect?'#8cdeff':item.core?mint:item.id==='log'?'#c5bcff':gold
+  const locked=lockedPort(item),color=locked?'#ff7166':item.color?item.color:item.rect?'#8cdeff':item.core?mint:item.id==='log'?'#c5bcff':gold
   c.save();c.translate(Math.round(x),Math.round(y))
   const fill=near?color:'#07121e',mark=near?'#081522':color
   glow(0,0,near?24:18,color+(near?'75':'38'))
   poly([0,-13,13,0,0,13,-13,0],ink)
   poly([0,-11,11,0,0,11,-11,0],color)
   poly([0,-9,9,0,0,9,-9,0],fill)
-  if(item.toy){
+  if(locked){
+   box(-3,-5,6,6,mark);box(-2,-4,4,5,fill)
+   box(-5,-1,10,6,mark);box(-1,0,2,3,fill)
+  }else if(item.toy){
    poly([0,-7,2,-2,7,-2,3,1,4,6,0,3,-4,6,-3,1,-7,-2,-2,-2],mark)
   }else if(item.port){
    for(const k of [-1,1]){box(-5,k*2-1,11,2,mark);for(let j=0;j<4;j++)box(k*(5-j)-1,k*(2+j)-1,2,2,mark)}
@@ -3493,13 +3601,13 @@ function drawCues(X,Y,id){
 function updateTracker(){
  const strip=$('#tracker'),step=questStep(),n=coreCount(),ready=readyToUpgrade()
  strip.hidden=ending>0
- const token=[vi,stage,step,mission.alpha,remaining(),mission.valve,mission.labGlass,n,mission.skill,mission.completed,mission.log,(level.transit||mission.completed)&&toyCount(),mission.latchA,tactile()].join('/')
+ const token=[vi,stage,passed,step,mission.alpha,remaining(),mission.valve,mission.labGlass,n,mission.skill,mission.completed,mission.log,(level.transit||mission.completed)&&toyCount(),mission.latchA,tactile()].join('/')
  if(strip.dataset.key===token)return
  strip.dataset.key=token
  $('#objective .hudIcon').innerHTML=icon('quest')
  $('#objective').classList.toggle('urgent',!!hot())
  if(level.transit){
-  $('#questLabel').textContent=T('MÊ CUNG  /  ĐƯỜNG ỐNG','LABYRINTH  /  SERVICE DUCTS')
+  $('#questLabel').textContent=T('MÊ CUNG  /  ĐÃ MỞ ','MAZE  /  UNLOCKED ')+unlockedHere(level)+'/'+level.route.length
   $('#steps').innerHTML=level.gates.map(([id])=>'<i'+(mission[id]?' class="on"':'')+'></i>').join('')
   $('#quest').textContent=objective()
   $('#skill').className=''
@@ -3525,7 +3633,9 @@ function actionHint(id,mobile){
  const tap=mobile?T('CHẠM','TAP'):'E'
  const grab=mobile?T('NÚT ĐỎ','RED PAD'):T('CHUỘT TRÁI','LEFT MOUSE')
  if(id){
-  const text=transitAction(interactables.find(q=>q.id===id))
+  const point=interactables.find(q=>q.id===id)
+  if(point&&lockedPort(point))return ['',unlockHint(point.to),'tip']
+  const text=transitAction(point)
   if(text)return [tap,text,'interact']
   if(panes.some(pane=>pane.id===id))return [tap,T('Đập kính để bò qua','Break the glass to crawl through'),'interact']
   const labels={
@@ -3545,7 +3655,9 @@ function actionHint(id,mobile){
  if(level.transit){
   const gate=level.gates.find(([id,rect])=>!mission[id]&&onRect(hero,rect,103))
   if(gate&&level.hints?.[gate[2]])return ['!',T(...level.hints[gate[2]])]
-  if(sensors.some(s=>s.port&&dist(s,hero)<185&&clear(hero,s)))return ['↔',T('Lại gần cửa có số để đổi map','Approach a numbered hatch to travel')]
+  const near=sensors.find(s=>s.port&&dist(s,hero)<185&&clear(hero,s))
+  if(near&&lockedPort(near))return ['',unlockHint(near.to)]
+  if(near)return ['↔',T('Lại gần cửa có số để đổi map','Approach a numbered hatch to travel')]
   return []
  }
  if(mission.completed&&dist(hero,exit)<170)return ['',T('Qua cửa để đi tiếp','Enter the door to continue')]
