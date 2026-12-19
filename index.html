@@ -252,7 +252,7 @@ SOFTWARE.
   <div class="subtitle">ABYSS STATION</div>
  </div>
  <div id="choices" class="stack"></div>
- <div id="version"><i></i> v1.0.0 <span>//</span> <span id="vlabel"></span></div>
+ <div id="version"><i></i> v1.0.1 <span>//</span> <span id="vlabel"></span></div>
 </section>
 <canvas id="departure" aria-hidden="true" width="640" height="360" hidden></canvas>
 <aside id="panel" hidden>
@@ -489,7 +489,7 @@ const skillName=id=>({
  double:T('Lướt kép','Double dash'),reach:T('Xúc tu dài','Long reach'),
  shell:T('Giáp mô','Tissue armor'),rush:T('Phản xạ','Reflex'),
  ram:T('Húc choáng','Body slam'),feast:T('Cắn xé','Ravenous'),
- barb:T('Ngạnh kép','Twin barb'),veil:T('Ẩn sắc','Camouflage'),filter:T('Màng lọc','Filter'),
+ barb:T('Phá giáp','Armor break'),veil:T('Ẩn sắc','Camouflage'),filter:T('Màng lọc','Filter'),
  siphon:T('Đồng hóa','Assimilate'),harden:T('Da thép','Iron hide'),regen:T('Tái tạo','Regrowth')
 })[id]
 const gripRange=()=>hasSkill('reach')?273:182
@@ -1095,14 +1095,16 @@ function strand(p,f,attack=false){
  if(!attack&&mass>.54){
   for(let j=2;j<16;j+=3){let z=pts[j];disk(z.x,z.y,1.54-.053*j,'#6d0619');box(z.x-1,z.y-1,1.6,1,'#fa796d')}
  }
- if(attack&&f===arm)barbTip(f,f.x,f.y,dx,dy,width)
- else if(attack||f.mode=='hold'){
-  let x=f.x,y=f.y
-  for(let k of [-1,1]){
-   let r=(attack?9:3)*width
-   line(x,y,x-dx*r*.26-dy*k*r,y-dy*r*.26+dx*k*r,attack?2.6:1.5,attack?'#ffe5a6':'#ff7b65')
-  }
-  disk(x,y,(attack?3:1.5)*width,attack?'#ffb25a':'#ff9980')
+ if(attack){
+  // Round off the ribbon at contact. Its shape stays the same while dragging prey.
+  const r=2.85*width
+  disk(f.x,f.y,r+.7,'#250817')
+  disk(f.x-dx*.45,f.y-dy*.45,r,'#ff5944')
+  disk(f.x-dy*r*.45,f.y+dx*r*.45,r*.32,'#ffcf96')
+ }else if(f.mode=='hold'){
+  let x=f.x,y=f.y,r=3*width
+  for(let k of [-1,1])line(x,y,x-dx*r*.26-dy*k*r,y-dy*r*.26+dx*k*r,1.5,'#ff7b65')
+  disk(x,y,1.5*width,'#ff9980')
  }
  if(attack)for(let j=2;j<n;j+=2)disk(pts[j].x,pts[j].y,1.15,hasSkill('reach')?mint:'#ffd894')
 }
@@ -1438,7 +1440,7 @@ function hunt(p,dt){
  }
  if(!arm)return
  let h=arm;h.age+=dt;h.cd-=dt;h.impactTime=(h.impactTime||0)-dt
- if(h.phase==='pierce'){if(h.impactTime>0)return;h.phase='back'}
+ if(h.phase==='impact'){if(h.impactTime>0)return;h.phase='back'}
  let holding=h.id==null?!!keys.Space:hand?.id===h.id
  if(!Number.isFinite(h.x)||!clear(p,h)){releasePrey(h);arm=null;cd=.07;return}
  if(h.phase=='out'){
@@ -1446,7 +1448,7 @@ function hunt(p,dt){
   else if(stepTo(h,h.goal,1140*dt)){
    if(h.q&&guarded(h.q,p)){
     block(h.q)
-    if(++h.q.guardHits>=2){h.q.shieldOff=2.35;h.q.guardHits=0;burst(h.q,'#80eeff',12);notice(T('Khiên bật ra · Đâm tiếp','Shield down · Strike again'),1.4)}
+    if(++h.q.guardHits>=2){h.q.shieldOff=2.35;h.q.guardHits=0;burst(h.q,'#80eeff',12);notice(T('Khiên bật ra · Đánh tiếp','Shield down · Strike again'),1.4)}
     h.phase='back';h.q=null
    }else if(h.q){
     if(strike(h.q,h))return
@@ -1456,7 +1458,7 @@ function hunt(p,dt){
    }else h.phase='back'
   }
  }
- if(h.phase==='hold'&&!holding){releasePrey(h);if(h.impactTime>0)h.phase='pierce';tone(109,48,.1,.036)}
+ if(h.phase==='hold'&&!holding){releasePrey(h);if(h.impactTime>0)h.phase='impact';tone(109,48,.1,.036)}
  if(lock&&(!clear(p,lock)||dist(p,lock)>range+48))releasePrey(h)
  if(lock&&h.phase=='hold'){
   const aimed=aimPoint(),reel=!aimed&&!hand?.mouse&&h.age>.58
@@ -1572,7 +1574,9 @@ function drawCrew(q,p,swallow=false){
   glow(q.x,q.y,20,'#ff403c7d')
   for(let k=0;k<preyLife(q);k++){
    const x=q.x-preyLife(q)*3+k*6
-   box(x-1,q.y-26,7,5,ink);box(x,q.y-25,5,3,k<q.hp?'#ff674f':'#5d3540')
+   const vest=q.g&&k===2
+   box(x-1,q.y-26,7,5,ink)
+   box(x,q.y-25,5,3,vest?(k<q.hp?'#98e9ff':'#3e546b'):(k<q.hp?'#ff674f':'#5d3540'))
   }
  }
  if(!swallow&&q.mode==='dodge')for(let i=0;i<3;i++)line(q.x-q.escapeDir*9,q.y-6+i*6,q.x-q.escapeDir*23,q.y-6+i*6,1,'#c3f5ffff')
@@ -1604,6 +1608,7 @@ function drawCrew(q,p,swallow=false){
  if(guard){
   box(-6,-5,3,8,'#172238');box(-3,-4,8,5,'#293b4d');box(-2,-4,6,1,'#5a6d78')
   box(-1,1,2,3,'#4a5a65');box(2,0,2,3,'#70808a')
+  if(q.hp<3){box(-2,-4,2,2,ink);box(-1,-2,2,2,ink)}
   box(-5,-6,3,2,guns[q.kind].tint)
   if(q.kind==='flame'){box(-9,-10,5,14,'#441925');box(-8,-9,3,11,'#cb5132');box(-8,-7,3,2,'#ffd585')}
   if(q.kind==='arc'){box(-8,-9,4,12,ink);box(-7,-7,2,8,'#48bbf3')}
@@ -2457,7 +2462,7 @@ function lateHint(){
  if(stage===3){
   if(n===2){
    const q=sentries().sort((a,b)=>dist(hero,a)-dist(hero,b))[0]
-   if(q.kind==='shield'&&dist(q,hero)<246)return ['!',T('Đâm hai lần để đánh bật khiên','Hit twice to knock the shield aside')]
+   if(q.kind==='shield'&&dist(q,hero)<246)return ['!',T('Đánh hai lần để bật khiên','Hit twice to knock the shield aside')]
    return ['',q.y<720?T('Lính gác trên hành lang giữa','Guard on the middle walkway'):T('Lính gác ở sân dưới','Guard in the lower yard')]
   }
   if(n===3)return ['',T('Leo qua giếng trái lên máy ID','Climb the left shaft to the ID reader')]
@@ -2505,18 +2510,22 @@ const preyLife=q=>q.g?3:2
 function strike(q,h,slam=false){
  if(!enemies.includes(q))return false
  const power=hasSkill('barb')&&q.g?2:1
- q.hp=Math.max(0,q.hp-power);q.hitGlow=.32;q.safe=.25
+ q.hp=Math.max(0,q.hp-power);q.hitGlow=.65;q.safe=.25
+ if(q.hp===1)q.wound=true
  q.coverId=null;q.hideFor=0;q.warn=q.burst=0;q.fear=4;q.threat=hero.x
  h.impactTime=.095
  mission.stabs=(mission.stabs||0)+1
  const a=Math.atan2(q.y-hero.y,q.x-hero.x)
- vfx(1,q.x,q.y,a,.5);burst(q,'#e72e49',slam?11:7)
+ // The guard's third pip is the vest. The handheld shield is checked before contact.
+ if(q.g&&q.hp===2){
+  vfx(3,q.x,q.y,a,.42);burst(q,'#88dafa',6);tone(710,240,.08,.04,'triangle')
+ }else{vfx(1,q.x,q.y,a,.5);burst(q,'#e72e49',slam?11:7)}
  tone(296,39,.13,.048,'triangle');noise(.09,.073,710);impact=.065
  if(q.hp>0)return false
  panicAround(q,290)
  enemies.splice(enemies.indexOf(q),1)
  if(lock===q)lock=null
- h.q=null;h.x=q.x;h.y=q.y;h.phase='pierce'
+ h.q=null;h.x=q.x;h.y=q.y;h.phase='impact'
  mission.kills=(mission.kills||0)+1
  fallen.push({x:q.x,y:q.y,vx:cos(a)*129,vy:sin(a)*102-41,life:5,g:q.g,suit:q.suit,face:q.face})
  burst(q,'#ab1237',18);splashMantle(.34);tone(112,28,.2,.09)
@@ -2543,18 +2552,6 @@ function drawFallen(){
   box(6,-4,8,7,'#8b593c');box(7,-4,7,3,'#354252');box(-3,-2,5,6,'#881431')
   c.restore()
  }
-}
-function barbTip(f,x,y,dx,dy,width){
- c.save();c.translate(x,y);c.rotate(Math.atan2(dy,dx))
- c.scale(.81+.38*width,.81+.38*width)
- const through=f.phase==='hold'||f.impactTime>0
- if(through){box(-4,-2,17,4,'#aa1d37');box(0,-1,14,1,'#ffe4a4');c.translate(11,0)}
- poly([-8,-8,13,0,-8,8,-4,0],'#34081b')
- poly([-6,-6,11,0,-6,6,-2,0],hasSkill('barb')?'#cafd6e':'#ff8545')
- poly([-6,-6,11,0,-1,0],'#fff6cc')
- line(-4,0,10,0,1.5,'#ffdf75')
- if(hasSkill('barb'))for(const d of [-1,1])line(-4,0,-11,d*4,2,'#abfe6d')
- glow(3,0,14,through?'#ff673874':'#ffbd5038');c.restore()
 }
 // Count genuine reversals of the dragged body, never ordinary reeling or idle motion.
 function struggle(q,h,dt,aimed){
@@ -3914,7 +3911,7 @@ function logo(){
  v.restore()
 }
 const iconDefs={
- barb:'<path d="M3 21 20 4M10 5l11-2-2 11-3-6ZM5 11l9-2-2 9"/>',
+ barb:'<path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6ZM14 3l-4 8h5l-5 9"/>',
  veil:'<path d="M3 3 21 21M2 12q4-6 10-6t10 6q-4 6-10 6T2 12"/><circle cx="12" cy="12" r="3"/>',
  filter:'<path d="M3 4h18l-7 9v6l-4 2v-8zM8 8h8"/>',
  siphon:'<path d="M2 12h20M17 7l5 5-5 5M10 4q-7 8-1 16M14 4q-6 8 0 16"/>',
@@ -4044,18 +4041,18 @@ function menu(s){
    list.append(link)
   }
  }else if(s==='guide'){
-  const rows=tactile()?[[T('Kéo bên trái','Drag on left'),T('Di chuyển','Move')],[T('Nút đỏ','Red pad'),T('Chạm để đâm, giữ để ăn','Tap to stab, hold to feed')],['»',T('Lướt phá đồ vật và kính','Smash props and glass')],[T('Nhấc / Ném','Lift / Throw'),T('Chạm đích hoặc ném tự động','Tap to aim or auto-throw')],[T('Chạm lời nhắc','Tap prompt'),T('Tương tác gần dấu !','Interact near a !')],[T('Ô kỹ năng','Skill button'),T('Xem nâng cấp','View upgrades')]]:[
+  const rows=tactile()?[[T('Kéo bên trái','Drag on left'),T('Di chuyển','Move')],[T('Nút đỏ','Red pad'),T('Chạm để đánh, giữ để ăn','Tap to strike, hold to feed')],['»',T('Lướt phá đồ vật và kính','Smash props and glass')],[T('Nhấc / Ném','Lift / Throw'),T('Chạm đích hoặc ném tự động','Tap to aim or auto-throw')],[T('Chạm lời nhắc','Tap prompt'),T('Tương tác gần dấu !','Interact near a !')],[T('Ô kỹ năng','Skill button'),T('Xem nâng cấp','View upgrades')]]:[
    ['WASD / ↑ ← ↓ →',T('Di chuyển, bám tường và trần','Move, cling to walls and ceilings')],
    [T('Chuột phải','Right mouse'),T('Bò theo con trỏ','Crawl towards cursor')],
-   [T('Chuột trái','Left mouse'),T('Nhấp để đâm, kéo về để ăn','Click to stab, drag in to feed')],
-   ['Space',T('Nhấn để đâm, giữ để ăn','Tap to stab, hold to feed')],
+   [T('Chuột trái','Left mouse'),T('Nhấp để đánh, kéo về để ăn','Click to strike, drag in to feed')],
+   ['Space',T('Nhấn để đánh, giữ để ăn','Tap to strike, hold to feed')],
    ['Shift',T('Lướt phá đồ vật, kính và lưới','Dash through props, glass and grates')],
    ['F',T('Nhấc đồ · Nhấn lại để ném vào NPC','Lift · Press again to throw at crew')],
    [T('Khi đang cầm đồ','While carrying'),T('Nhấp trái để ném vào điểm ngắm','Left click to throw at cursor') ],
    ['E',T('Tương tác gần dấu !','Interact near a !')],
    ['K',T('Xem nâng cấp kỹ năng','View skill upgrades')],
    ['P / Esc',T('Tạm dừng','Pause')]]
-  heading('M-01   /   SPECIMEN',T('Điều khiển','Controls'),rows.map(r=>'<div class="control"><b>'+r[0]+'</b>'+r[1]+'</div>').join('')+'\n'+T('Đâm nhiều lần hoặc quật mồi để hạ. Ăn để lớn, bị thương sẽ co lại. Phá đồ để lộ kẻ đang nấp. Tìm 2 lõi để nâng kỹ năng, ★ để sưu tập. Dùng cửa ↔ để trở lại map đã mở.','Stab repeatedly or swing prey to kill. Feed to grow. Injuries shrink you. Break cover to reveal hiding crew. Find 2 cores for a skill, ★ for toys. Use ↔ to revisit maps.'))
+  heading('M-01   /   SPECIMEN',T('Điều khiển','Controls'),rows.map(r=>'<div class="control"><b>'+r[0]+'</b>'+r[1]+'</div>').join('')+'\n'+T('Đòn thường hạ nhân viên sau 2 lần trúng, lính mặc giáp sau 3 lần. Ăn để lớn, bị thương sẽ co lại. Phá đồ để lộ kẻ đang nấp. Tìm 2 lõi để nâng kỹ năng, ★ để sưu tập. Dùng cửa ↔ để trở lại map đã mở.','Crew take 2 hits, armored guards take 3. Feed to grow. Injuries shrink you. Break cover to reveal hiding crew. Find 2 cores for a skill, ★ for toys. Use ↔ to revisit maps.'))
  }else if(s==='settings'){
   heading('MUTATION   /   ABYSS STATION',T('Cài đặt','Settings'),'<label>'+T('Âm lượng','Volume')+'<input type="range" min="0" max="100" value="'+Math.round(volume*100)+'"><b id="level">'+Math.round(volume*100)+'%</b></label>')
   $('input').oninput=e=>{volume=e.target.value/100;sound=volume>0;levels();navigation();$('#level').textContent=e.target.value+'%';tone(420,410,.07,.07)}
@@ -4208,7 +4205,7 @@ function showSkillMenu(heading,list){
    shell:T('Giảm khoảng 35% sát thương và lượng sinh khối mất đi.','Reduce damage and biomass loss by about 35%.'),
    rush:T('Hồi một lượt lướt sau 0,9 giây thay vì 1,4 giây.','Reduce dash cooldown from 1.4 to 0.9 seconds.'),
    ram:T('Lướt vào đối thủ để hất văng và gây choáng 2 giây.','Dash into enemies to fling and stun them for 2 seconds.'),
-   barb:T('Mỗi lần đâm trúng lính gác gây 2 sát thương.','Each direct stab deals 2 damage to guards.'),
+   barb:T('Mỗi đòn lưỡi trúng lính gác gây 2 sát thương.','Each tongue strike deals 2 damage to guards.'),
    veil:T('Giảm 29% tầm nhìn của đối thủ và giảm tiếng động khi bò.','Reduce enemy sight by 29% and make less noise when moving.'),
    filter:T('Giảm gần một nửa sát thương từ hơi nóng, tia quét và cột phóng xạ.','Halve damage from steam, scanners and radioactive fields.'),
    siphon:T('Mỗi lần ăn tăng 21 điểm sinh khối.','Each meal adds 21 biomass points.'),
@@ -4353,12 +4350,12 @@ function actionHint(id,mobile){
  if(!mission.practised&&mission.skill==='double')return [mobile?'»':'SHIFT',T('Nhấn hai lần để lướt liên tiếp','Tap twice to dash twice')]
  if(!mission.practised&&mission.skill==='reach'&&enemies.some(q=>dist(q,hero)<gripRange()&&clear(q,hero)))
   return [mobile?grab:'SPACE',T('Giữ để bắt xa hơn 50%','Hold to grab from 50% farther')]
- if(!mission.grab&&!cleared&&hero.x<492&&enemies.some(q=>dist(q,hero)<gripRange()&&clear(q,hero)))return [mobile?grab:'SPACE',T('Nhấp để đâm · Giữ để bắt mồi','Tap to stab · Hold to grab')]
+ if(!mission.grab&&!cleared&&hero.x<492&&enemies.some(q=>dist(q,hero)<gripRange()&&clear(q,hero)))return [mobile?grab:'SPACE',T('Nhấn để đánh · Giữ để bắt mồi','Tap to strike · Hold to grab')]
  if(!mission.lifted&&propInReach()&&hero.y>210&&hero.x<540)return [mobile?'»':'SHIFT',T('Lướt vào đồ vật để phá','Dash into furniture to smash it')]
  if(!mission.console&&interactables.some(s=>!mission[s.id]&&dist(s,hero)<142&&clear(hero,s)))return ['!',T('Lại gần để tương tác','Move closer to interact')]
  if(!mission.console&&hero.x>425&&hero.y>192)return [mobile?T('KÉO','DRAG'):'WASD',T('Vòng qua mép sàn để bò lên trên','Climb around the edge of the platform')]
  if(mission.console&&hero.y<170&&hero.x>425&&hero.x<760)return ['',T('Cửa A-01 đã mở ở tầng dưới','A-01 is open on the lower level')]
- if(!mission.grab&&hero.x<750&&enemies.some(q=>dist(q,hero)<gripRange()&&clear(q,hero)))return [grab,T('Nhấp để đâm · Giữ để bắt mồi','Tap to stab · Hold to grab')]
+ if(!mission.grab&&hero.x<750&&enemies.some(q=>dist(q,hero)<gripRange()&&clear(q,hero)))return [grab,T('Nhấn để đánh · Giữ để bắt mồi','Tap to strike · Hold to grab')]
  if(mission.console&&!mission.dashed&&level.vents.some(([x,y])=>Math.abs(x-hero.x)<190&&y>hero.y&&y-hero.y<200&&clear(hero,{x,y:y-16})))
   return [mobile?'»':'SHIFT',T('Lướt để né hơi nóng','Dash to dodge steam')]
  return []
