@@ -252,7 +252,7 @@ SOFTWARE.
   <div class="subtitle">ABYSS STATION</div>
  </div>
  <div id="choices" class="stack"></div>
- <div id="version"><i></i> v1.0.1 <span>//</span> <span id="vlabel"></span></div>
+ <div id="version"><i></i> v1.1.0 <span>//</span> <span id="vlabel"></span></div>
 </section>
 <canvas id="departure" aria-hidden="true" width="640" height="360" hidden></canvas>
 <aside id="panel" hidden>
@@ -1031,8 +1031,22 @@ function crawl(p,m,dt){
  let follow=1-Math.exp(-dt*8)
  camX+=(cl(p.x-320+vx*.15,0,W-640)-camX)*follow;camY+=(cl(p.y-180+vy*.13,0,B-360)-camY)*follow
 }
+// The thumb, the tongue and the feed timer share a single radial dead zone.
+const grabPad={x:568,y:284,r:37,travel:25,dead:5,hold:.16,feed:.36}
+function padVector(h){
+ const x=h.x-h.a,y=h.y-h.b,d=H(x,y)
+ const strength=cl((d-grabPad.dead)/(grabPad.travel-grabPad.dead),0,1)
+ return {x:x/(d||1)*strength,y:y/(d||1)*strength,strength}
+}
 function aimPoint(h=hand){
  if(!h||h.x==null)return null
+ if(h.pad){
+  if(!lock)return null
+  const v=padVector(h)
+  if(!v.strength)return null
+  const length=38+(gripRange()-38)*v.strength
+  return {x:hero.x+length*v.x/v.strength,y:hero.y+length*v.y/v.strength}
+ }
  if(h.direct){
   if(H(h.x-h.a,h.y-h.b)>8)h.swept=true
   if(lock&&!h.swept)return null
@@ -1425,8 +1439,12 @@ function hunt(p,dt){
  if(carried)return
  if(!hand&&!keys.Space)gripUsed=false
  if(gripUsed)return
- let request=hand||queued,a=direction(request),range=gripRange()
- if(!arm&&hand&&!hand.mouse&&a==null&&(hand.wait=(hand.wait||0)+dt)<.075)return
+ const pad=hand?.pad?hand:null
+ if(pad)pad.wait+=dt
+ const request=queued?.taps?queued:hand||queued
+ let a=direction(request),range=gripRange()
+ if(!arm&&request?.pad&&(request.fired||request.wait<grabPad.hold))return
+ if(!arm&&hand&&!pad&&!hand.mouse&&a==null&&(hand.wait=(hand.wait||0)+dt)<.075)return
  if(!arm&&cd<=0&&(queued||keys.Space||hand)){
   let pointer=aimPoint(request),direct=request?.mouse||request?.direct,best=Infinity,q=null
   for(let b of enemies){
@@ -1436,12 +1454,16 @@ function hunt(p,dt){
    if(d<range&&dot>(direct ? .964 : .83)&&cost<best&&clear(p,b)){q=b;best=cost}
   }
   arm={x:p.x,y:p.y,q,goal:q||cast(p,a??Math.atan2(p.dy,p.dx),range),phase:'out',id:request?.id,age:0,cd:0}
-  queued=false;noise(.10,.065,630);tone(195,43,.12,.036,'triangle')
+  if(request?.pad){arm.pad=request;request.fired=true}
+  arm.tap=!!request?.taps
+  queued=request?.taps>1?{taps:request.taps-1}:false
+  noise(.10,.065,630);tone(195,43,.12,.036,'triangle')
  }
  if(!arm)return
  let h=arm;h.age+=dt;h.cd-=dt;h.impactTime=(h.impactTime||0)-dt
  if(h.phase==='impact'){if(h.impactTime>0)return;h.phase='back'}
- let holding=h.id==null?!!keys.Space:hand?.id===h.id
+ const holding=h.pad?hand===h.pad:!h.tap&&(h.id==null?!!keys.Space:hand?.id===h.id)
+ if(h.pad&&!holding&&h.phase==='out'){h.q=null;h.phase='back'}
  if(!Number.isFinite(h.x)||!clear(p,h)){releasePrey(h);arm=null;cd=.07;return}
  if(h.phase=='out'){
   if(!clear(p,h.goal)||dist(p,h.goal)>range+26)h.phase='back'
@@ -1451,7 +1473,8 @@ function hunt(p,dt){
     if(++h.q.guardHits>=2){h.q.shieldOff=2.35;h.q.guardHits=0;burst(h.q,'#80eeff',12);notice(T('Khiên bật ra · Đánh tiếp','Shield down · Strike again'),1.4)}
     h.phase='back';h.q=null
    }else if(h.q){
-    if(strike(h.q,h))return
+    if(!h.pad&&strike(h.q,h))return
+    if(h.pad){h.q.coverId=null;h.q.hideFor=0}
     if(mission.skill==='reach'&&dist(p,h.q)>182)mission.practised=true
     mission.grab=true; scream(h.q,true);lock=h.q;lock.freeFall=false;lock.burst=lock.warn=0;lock.fear=5;panicAround(lock);lock.alert=false;lock.vx=lock.vy=0;h.phase='hold';h.rx=lock.x-p.x;h.ry=lock.y-p.y
     noise(.14,.09,430);tone(80,35,.17,.07);burst(lock,'#ff826e',9)
@@ -1461,14 +1484,24 @@ function hunt(p,dt){
  if(h.phase==='hold'&&!holding){releasePrey(h);if(h.impactTime>0)h.phase='impact';tone(109,48,.1,.036)}
  if(lock&&(!clear(p,lock)||dist(p,lock)>range+48))releasePrey(h)
  if(lock&&h.phase=='hold'){
-  const aimed=aimPoint(),reel=!aimed&&!hand?.mouse&&h.age>.58
+  const aimed=aimPoint()
+  let reel=!aimed&&!hand?.mouse&&h.age>.58
+  if(h.pad){
+   // Leaving the stick alone keeps the grip. Passing through neutral mid-swing must not feed.
+   if(aimed){
+    h.rx=aimed.x-p.x;h.ry=aimed.y-p.y
+    if(padVector(h.pad).strength>=.25)h.pad.swept=true
+   }
+   h.pad.center=h.pad.swept&&!aimed?h.pad.center+dt:0
+   reel=h.pad.center>=grabPad.feed
+  }
   let q=lock,b=aimed||(reel?p:{x:p.x+h.rx,y:p.y+h.ry}),d=dist(p,b),angle=Math.atan2(b.y-p.y,b.x-p.x)
   let dest=cast(p,angle,Math.min(range,d),1),k=1-Math.exp(-dt*21)
   q.vx+=(cl((dest.x-q.x)*16,-745,745)-q.vx)*k
   q.vy+=(cl((dest.y-q.y)*16,-745,745)-q.vy)*k
   movePrey(q,dt)
   if(struggle(q,h,dt,aimed))return
-  if((aimed||reel)&&d<24&&dist(p,q)<25&&clear(p,q)&&h.age>.13){
+  if((reel||aimed&&!h.pad)&&d<24&&dist(p,q)<25&&clear(p,q)&&h.age>.13){
    eat(q);lock=arm=null;cd=.32;queued=false;gripUsed=true;return
   }
  }
@@ -2311,7 +2344,7 @@ function areaHint(mobile){
  if(level.zone)return lateHint()
  const dashKey=mobile?'»':'SHIFT',throwKey=mobile?T('NÉM','THROW'):'F'
  if(!cleared&&!mission.grab&&hero.x<380&&enemies.some(q=>dist(q,hero)<gripRange()&&clear(q,hero)))
-  return [mobile?T('NÚT ĐỎ','RED PAD'):'SPACE',T('Giữ để ăn và lớn lên','Hold to feed and grow')]
+  return mobile?[T('CẦN ĐỎ','RED STICK'),T('Chạm để đánh · Giữ để bắt','Tap to strike · Hold to grab')]:['SPACE',T('Giữ để ăn và lớn lên','Hold to feed and grow')]
  if(dist(hero,exit)<130&&phase()===5)return ['',T('Đi vào cửa ','Enter ')+level.door]
  if(stage===1){
   if(lab.scans.some(a=>!mission[a.id]&&Math.abs(a.x-hero.x)<201&&hero.y>a.y&&hero.y<a.end))
@@ -2511,7 +2544,13 @@ function strike(q,h,slam=false){
  if(!enemies.includes(q))return false
  const power=hasSkill('barb')&&q.g?2:1
  q.hp=Math.max(0,q.hp-power);q.hitGlow=.65;q.safe=.25
- if(q.hp===1)q.wound=true
+ if(q.hp===1){
+  q.wound=true
+  if(!slam){
+   if(hero.y>q.y+8)q.leg=true
+   else q.armHurt=true
+  }
+ }
  q.coverId=null;q.hideFor=0;q.warn=q.burst=0;q.fear=4;q.threat=hero.x
  h.impactTime=.095
  mission.stabs=(mission.stabs||0)+1
@@ -3130,6 +3169,40 @@ function foreground(p,X,Y){
  let g=c.createRadialGradient(320,180,120,320,180,390)
  g.addColorStop(0,'#01050a00');g.addColorStop(1,'#00071294');box(0,0,640,360,g)
 }
+function drawGrabPad(){
+ const {r,travel}=grabPad,h=hand?.pad?hand:null
+ const x=h?.a??grabPad.x,y=h?.b??grabPad.y
+ const v=h?padVector(h):{x:0,y:0,strength:0}
+ const held=!!(h&&lock&&arm?.pad===h),tint=held?gold:red
+ const X=x+travel*v.x,Y=y+travel*v.y
+ disk(x,y,r,'#030a16b8');ring(x,y,r-1,1.6,tint+(h?'ff':'ab'))
+ ring(x,y,r-6,1,tint+'52')
+ for(let i=0;i<12;i++){
+  const a=i*Math.PI/6,k=i%3===0?7:3
+  line(x+cos(a)*(r-k-1),y+sin(a)*(r-k-1),x+cos(a)*(r-2),y+sin(a)*(r-2),k>3?2:1,tint+'bc')
+ }
+ if(v.strength){
+  const a=Math.atan2(v.y,v.x)
+  line(x,y,X,Y,6,tint+'70')
+  c.beginPath();c.arc(x,y,r+3,a-.43,a+.43);c.strokeStyle='#fff3cd';c.lineWidth=3;c.stroke()
+ }else if(h){
+  const progress=held?h.center/grabPad.feed:h.fired?0:h.wait/grabPad.hold
+  if(progress>0){
+   c.beginPath();c.arc(x,y,r+2,-Math.PI/2,Math.PI*(2*Math.min(1,progress)-.5))
+   c.strokeStyle=held?mint:'#fff3cd';c.lineWidth=3;c.stroke()
+  }
+ }
+ disk(X,Y,16,'#080915');disk(X,Y,14,h?tint:tint+'c4')
+ ring(X,Y,13,1,h?'#fff5d6':'#ff9c98')
+ // A small set of jaws closes on capture. The bright ring remains visible around the thumb.
+ const gap=held?1:4
+ for(const sign of [-1,1]){
+  for(let i=-1;i<=1;i++)box(X+i*4-1,Y+sign*gap-1,2,2,'#351424')
+  line(X-6,Y+sign*(gap-1),X-4,Y+sign*(gap+2),2,'#351424')
+  line(X-4,Y+sign*(gap+2),X+4,Y+sign*(gap+2),2,'#351424')
+  line(X+4,Y+sign*(gap+2),X+6,Y+sign*(gap-1),2,'#351424')
+ }
+}
 function hud(p){
  box(12,8,123,31,'#010c17ef');box(12,8,2,31,red)
  txt(T('SINH KHỐI ','MASS ')+p.bio+'%',21,19,8,bioFlash>0&&bioDelta<0?'#ff7b81':'#c1ff85')
@@ -3142,12 +3215,12 @@ function hud(p){
   const x=21+i*55,f=cl(count-i-Math.max(0,dash)/recharge(),0,1)
   box(x,33,w,2,'#214343');box(x,33,Math.round(w*f),2,mint)
  }
- if(tactile()||stick||Object.keys(touch).length){
+ if(tactile()||stick||hand?.pad||Object.keys(touch).length){
   let a=stick||{x:69,y:288},[u,v]=aim||[0,0],f=23/Math.max(23,H(u,v));disk(a.x,a.y,37,'#92e9fd32');disk(a.x+u*f,a.y+v*f,15,'#b2ffff99')
-  for(let [x,y,r,col,str] of [[490,303,24,dashAvailable()?mint:'#536278','»'],[568,284,35,red,'✹']]){
-   disk(x,y,r,col+'99');disk(x,y,r-2,'#081023aa');txt(str,x,y+8,26,col,'center')
-   if(str==='»'&&count===2)for(let i=0;i<2;i++)box(x-10+i*12,y+12,8,3,dash<=recharge()*(1-i)?mint:'#435766')
-  }
+  const color=dashAvailable()?mint:'#536278'
+  disk(490,303,24,color+'99');disk(490,303,22,'#081023aa');txt('»',490,311,26,color,'center')
+  if(count===2)for(let i=0;i<2;i++)box(480+i*12,315,8,3,dash<=recharge()*(1-i)?mint:'#435766')
+  if(!carried)drawGrabPad()
  }
 }
 
@@ -4041,7 +4114,7 @@ function menu(s){
    list.append(link)
   }
  }else if(s==='guide'){
-  const rows=tactile()?[[T('Kéo bên trái','Drag on left'),T('Di chuyển','Move')],[T('Nút đỏ','Red pad'),T('Chạm để đánh, giữ để ăn','Tap to strike, hold to feed')],['»',T('Lướt phá đồ vật và kính','Smash props and glass')],[T('Nhấc / Ném','Lift / Throw'),T('Chạm đích hoặc ném tự động','Tap to aim or auto-throw')],[T('Chạm lời nhắc','Tap prompt'),T('Tương tác gần dấu !','Interact near a !')],[T('Ô kỹ năng','Skill button'),T('Xem nâng cấp','View upgrades')]]:[
+  const rows=tactile()?[[T('Kéo bên trái','Drag on left'),T('Di chuyển','Move')],[T('Cần đỏ','Red stick'),T('Chạm để đánh · Giữ để bắt mồi','Tap to strike · Hold to grab')],[T('Khi đã bắt','While holding'),T('Kéo để quật · Nhấc tay để thả','Drag to swing · Lift to drop')],[T('Ăn mồi','Feed'),T('Kéo ra rồi giữ ở tâm đến khi đầy vòng','Drag out, then center until the ring fills')],['»',T('Lướt phá đồ vật và kính','Smash props and glass')],[T('Nhấc / Ném','Lift / Throw'),T('Chạm đích hoặc ném tự động','Tap to aim or auto-throw')],[T('Chạm lời nhắc','Tap prompt'),T('Tương tác gần dấu !','Interact near a !')],[T('Ô kỹ năng','Skill button'),T('Xem nâng cấp','View upgrades')]]:[
    ['WASD / ↑ ← ↓ →',T('Di chuyển, bám tường và trần','Move, cling to walls and ceilings')],
    [T('Chuột phải','Right mouse'),T('Bò theo con trỏ','Crawl towards cursor')],
    [T('Chuột trái','Left mouse'),T('Nhấp để đánh, kéo về để ăn','Click to strike, drag in to feed')],
@@ -4188,7 +4261,7 @@ function showSkillMenu(heading,list){
  const ready=readyToUpgrade(),equipped=mission.skill
  const title=equipped?T('Kỹ năng hiện tại','Equipped skill'):ready?T('Chọn một kỹ năng','Choose a skill'):T('Tìm hai lõi xung','Find two pulse cores')
  const spots=level.spots.map(pair=>T(...pair))
- const controls=tactile()?['»',T('nút đỏ','the red pad')]:['Shift','Space']
+ const controls=tactile()?['»',T('cần đỏ','the red stick')]:['Shift','Space']
  let note=equipped?T('Chơi lại từ đầu để thử kỹ năng còn lại.','Start a new run to try the other skill.'):
   ready?T('Hiệu lực kéo dài đến hết lượt chơi này.','Choose one upgrade for this run.'):
   T('Tìm dấu ! màu xanh ngọc để lấy lõi và nâng kỹ năng.','Look for teal ! markers to collect both cores and unlock a skill.')
@@ -4312,7 +4385,11 @@ function updateTracker(){
 }
 function actionHint(id,mobile){
  const tap=mobile?T('CHẠM','TAP'):'E'
- const grab=mobile?T('NÚT ĐỎ','RED PAD'):T('CHUỘT TRÁI','LEFT MOUSE')
+ const grab=mobile?T('CẦN ĐỎ','RED STICK'):T('CHUỘT TRÁI','LEFT MOUSE')
+ if(lock&&hand?.pad){
+  if(hand.center>0)return ['',T('Giữ ở giữa để ăn','Stay centered to feed')]
+  return ['',hand.swept?T('Giữ ở tâm để ăn · Nhấc tay để thả','Center to feed · Lift to drop'):T('Kéo để quật · Kéo về giữa để ăn','Drag to swing · Return to center to feed')]
+ }
  if(id){
   const point=interactables.find(q=>q.id===id)
   if(needFirst(id))return ['',needFirst(id),'tip']
@@ -4330,7 +4407,7 @@ function actionHint(id,mobile){
  if(lock){
   if(hand?.direct)return ['',hand.swept?T('Kéo về để ăn · Quật qua lại để hạ','Pull in to feed · Swing to kill'):T('Giữ để ăn · Buông để thả','Hold to feed · Release to drop')]
   if(!hand||mobile&&!hand.swept)return [mobile?grab:'SPACE',T('Giữ để ăn · Buông để thả','Hold to feed · Release to drop')]
-  return ['',mobile?T('Rê ra rồi kéo về tâm nút đỏ để hấp thụ','Drag out, then back to the red pad to feed'):T('Kéo về để ăn · Quật qua lại để hạ','Pull in to feed · Swing to kill')]
+  return ['',mobile?T('Kéo về điểm chạm để ăn','Return to the starting point to feed'):T('Kéo về để ăn · Quật qua lại để hạ','Pull in to feed · Swing to kill')]
  }
  if(carried&&fanAim(carried,null))return [mobile?T('NÉM','THROW'):'F',T('Ném vào trục vàng','Throw at the gold hub')]
  if(carried)return mobile?['',T('Chạm đích để ném · Nút Ném tự nhắm','Tap the target or use Throw to auto-aim')]:[T('CHUỘT TRÁI','LEFT MOUSE'),T('Ném vào điểm ngắm · F tự nhắm','Throw at cursor · F to auto-aim')]
@@ -4394,15 +4471,22 @@ cv.onpointerdown=e=>{
  cv.setPointerCapture(e.pointerId)
  let [x,y]=point(e),id=e.pointerId,mouse=e.pointerType=='mouse'
  if(!mouse&&H(x-490,y-303)<36){touch[id]='dash';requestDash();return}
- if(!mouse&&x<165&&y>214){stick={x,y,id};aim=[0,0];return}
+ if(!mouse&&x<165&&y>214){if(!stick){stick={x,y,id};aim=[0,0]}return}
  // Keep the red grab pad usable even when the camera moves past furniture.
- if(!mouse&&!carried&&H(x-568,y-284)<37){hand={x,y,a:x,b:y,id,mouse};queued=hand;return}
+ if(!carried&&e.button===0&&(!mouse||tactile())&&H(x-grabPad.x,y-grabPad.y)<grabPad.r){
+  if(!hand){
+   gripUsed=false
+   hand={x,y,a:x,b:y,id,pad:true,mouse:false,wait:0,center:0}
+  }
+  return
+ }
+ if(hand?.pad&&x>=320)return
  if(e.button===0){
   const pos={x:x+camX,y:y+camY}
   if(carried){throwProp(pos);propPointer=id;return}
   const onCrew=enemies.some(q=>Math.abs(q.x-pos.x)<9&&Math.abs(q.y-pos.y)<18)
   // A touch on a person is aimed even on the left side, outside the stick and pads.
-  if(onCrew&&!mouse){
+  if(onCrew&&!mouse&&!hand){
    hand={x,y,a:x,b:y,id,mouse,direct:true};queued=hand;return
   }
   if(!onCrew){
@@ -4413,7 +4497,7 @@ cv.onpointerdown=e=>{
   }
  }
  if(mouse&&e.button===2){chase={x,y,id};return}
- if(!mouse&&x<320){stick={x,y,id};aim=[0,0]}
+ if(!mouse&&x<320){if(!stick){stick={x,y,id};aim=[0,0]}}
  else{hand={x,y,a:x,b:y,id,mouse};queued=hand}
 }
 cv.oncontextmenu=e=>e.preventDefault()
@@ -4429,7 +4513,26 @@ cv.onpointermove=e=>{let [x,y]=point(e);if(chase?.id==e.pointerId)Object.assign(
  if((e.buttons&2)&&!chase)chase={x,y,id:e.pointerId}
 }if(stick?.id==e.pointerId)aim=[x-stick.x,y-stick.y];if(hand?.id==e.pointerId)Object.assign(hand,{x,y})}
 cv.onpointerleave=()=>{mousePos=null}
-cv.onlostpointercapture=cv.onpointerup=cv.onpointercancel=e=>{if(propPointer===e.pointerId)propPointer=null;if(chase?.id==e.pointerId&&(e.pointerType!="mouse"||!(e.buttons&2)))chase=null;if(stick?.id==e.pointerId)aim=stick=null;if(hand?.id==e.pointerId&&(e.pointerType!="mouse"||!(e.buttons&1)))hand=null;delete touch[e.pointerId]}
+function endPointer(e,cancel){
+ const id=e.pointerId
+ if(propPointer===id)propPointer=null
+ if(chase?.id===id&&(cancel||e.pointerType!=='mouse'||!(e.buttons&2)))chase=null
+ if(stick?.id===id)aim=stick=null
+ if(hand?.id===id&&(cancel||e.pointerType!=='mouse'||!(e.buttons&1))){
+  // Queue short taps even while the previous hit is retracting. Cancellation never attacks.
+  if(hand.pad&&!cancel&&state==='play'&&!ending){
+   if(!hand.fired)queued={taps:Math.min(3,(queued?.taps||0)+1)}
+   else if(arm?.pad===hand&&arm.phase==='out'){
+    // A release before contact completes this cast as one hit.
+    arm.pad=null;arm.tap=true
+   }
+  }
+  hand=null
+ }
+ delete touch[id]
+}
+cv.onpointerup=e=>endPointer(e,false)
+cv.onlostpointercapture=cv.onpointercancel=e=>endPointer(e,true)
 function update(dt){
  if(ending>0){
   ending-=dt
